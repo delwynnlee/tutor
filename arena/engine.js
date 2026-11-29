@@ -914,6 +914,13 @@ function resetCard(c) {
 function leaveBattlefield(G, c, to) {
   const P = ctrlOf(G, c);
   const attached = G.pending ? allPerms(G).filter((x) => x.att === c.id).length : 0;
+  // A creature leaving mid-combat leaves its opponents in the fight without it: say so, since nothing else in the log does
+  if (G.combat && !G.combat.dmg && G.record && isCreature(c) && (c.attacking || c.blocking)) {
+    const freed = c.attacking ? allCreatures(G).filter((x) => x.blocking === c.id) : [];
+    for (const x of freed) emit(G, 'info', `${x.def.name} was blocking ${c.def.name}, so it takes and deals no combat damage.`, { who: x.ctrl, cards: [x.id] });
+    const atk = c.blocking ? allCreatures(G).find((x) => x.id === c.blocking) : null;
+    if (atk && atk.blockedBy.length === 1 && !has(atk, 'trample')) emit(G, 'info', `${atk.def.name} stays blocked, so it deals no combat damage this turn.`, { who: atk.ctrl, cards: [atk.id] });
+  }
   const k = P.bf.indexOf(c);
   if (k >= 0) { P.bf.splice(k, 1); P.leftTurn = G.turn; } // revolt
   for (const Q of G.players) for (const x of Q.bf) {
@@ -5079,6 +5086,7 @@ function combatBlocked(G, A, D, live, blocks) {
     if (!G.over && G.fog) emit(G, 'fog', 'All combat damage is prevented.', { who: D.i });
     else if (!G.over) {
       const fighters = live.filter((c) => onBf(G, c) && c.attacking);
+      if (G.combat) G.combat.dmg = true; // from here on, creatures leave combat by its damage, which the log already tells
       const firstStep = hasFirstStep(G, fighters);
       if (firstStep) { combatDamage(G, A, D, fighters, 'first'); sba(G); }
       if (!G.over) { combatDamage(G, A, D, fighters, firstStep ? 'regular' : 'all'); sba(G); }

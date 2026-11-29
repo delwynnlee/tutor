@@ -524,6 +524,14 @@ svg.i .fill { fill: currentColor; }
 .loghead { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
 .loghead h2 { margin: 0; font: 800 17px var(--serif); }
 .loghead .close { display: none; }
+.loghead-acts { display: flex; align-items: center; gap: 8px; }
+.log-copy { padding: 6px 12px; font-size: 13px; }
+.jg.has-log { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
+.jg-log { width: 36px; height: 36px; }
+.jg-log svg.i { width: 18px; height: 18px; }
+.lv-box { width: min(760px, 100%); display: flex; flex-direction: column; }
+.lv-pre { flex: 1; min-height: 0; margin: 14px 0 0; max-height: 62dvh; overflow: auto; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(var(--sunken-rgb) / .7); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lv-box .cr-acts { margin-top: 14px; }
 .log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 18px; scroll-behavior: smooth; }
 .log .th { position: sticky; top: 0; z-index: 1; padding: 9px 16px 6px; font: 700 13px/1.2 var(--sans); color: var(--muted); background: rgb(var(--surface-rgb) / .97); display: flex; align-items: center; gap: 8px; }
 .log .th i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--faint)); flex: none; }
@@ -1209,6 +1217,7 @@ svg.i .fill { fill: currentColor; }
   .cp-opt img { width: 76px; height: 76px; }
   .cp-opt .pill { grid-column: 1 / -1; }
   /* The top player's bar is tight on a phone: their rule shows as its icon, and a tap reads it out */
+  .lv-pre { max-height: none; }
   .cr-campnote { flex-wrap: wrap; }
   .cr-campnote p { flex: 1 1 0; }
   .cr-campnote .pill { flex: 1 0 100%; justify-content: center; }
@@ -1353,6 +1362,7 @@ svg.i .fill { fill: currentColor; }
 
 <main id="journal" class="lobby jr" hidden><div id="journalBody"></div></main>
 <div class="rw" id="crReward" hidden></div>
+<div class="rw" id="logView" hidden></div>
 
 <section id="watch" class="watch" hidden>
   <div class="table" id="table">
@@ -1386,7 +1396,7 @@ svg.i .fill { fill: currentColor; }
     </div>
   </div>
   <aside class="logpane" id="logpane" aria-label="Game log">
-    <div class="loghead"><h2>Game log</h2><button type="button" class="icon-btn close" id="logClose" aria-label="Close the log"></button></div>
+    <div class="loghead"><h2>Game log</h2><span class="loghead-acts"><button type="button" class="pill log-copy" id="logCopy" title="Copy the whole log, for sharing or troubleshooting">Copy</button><button type="button" class="icon-btn close" id="logClose" aria-label="Close the log"></button></span></div>
     <div class="log" id="log"></div>
   </aside>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -1396,7 +1406,7 @@ svg.i .fill { fill: currentColor; }
 <div class="insp" id="insp" role="dialog" aria-modal="true" aria-labelledby="inspName" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
 
-<script src="engine.js?v=19"></script>
+<script src="engine.js?v=20"></script>
 <script src="ltr.js?v=1"></script>
 <script src="fin.js?v=1"></script>
 <script src="msh.js?v=4"></script>
@@ -4443,6 +4453,72 @@ const journalList = () => store.get('arena.journal.v1', []) || [];
 const RES = { win: ['W', 'Win'], loss: ['L', 'Loss'], draw: ['D', 'Draw'] };
 const pct = (x) => `${Math.round(x * 100)}%`;
 const wl = (t) => `${t.w}–${t.l}${t.d ? `–${t.d}` : ''}`;
+/* ---- The game log as plain text: copied for troubleshooting, and kept with each game in the journal ---- */
+const LOGS_KEY = 'arena.logs.v1', LOGS_MAX = 30;
+// The lines of the log up to frame `upto` (everything when it's left out), with turns as headings
+function logLines(rep, upto) {
+  const out = [];
+  let cur = null;
+  rep.frames.forEach((f, k) => {
+    if (f.k === 'ask' || (upto != null && k > upto)) return;
+    const head = f.k === 'turn' ? `Turn ${f.turn}: ${rep.players[f.who].name}` : k === 0 ? 'Opening hands' : null;
+    if (head && head !== cur) { cur = head; out.push(`${out.length ? '\n' : ''}${head}`); }
+    if (f.k !== 'turn') out.push(`  ${f.text}`);
+  });
+  return out;
+}
+// The game on the table as text: what it was, the log, and what it takes to replay it exactly
+function gameLogText() {
+  const rep = W.replay;
+  if (!rep) return '';
+  const play = W.mode === 'play';
+  const what = [rep.format === 'commander' ? 'Commander' : 'Standard', play ? `you vs the ${PL.ai === 'hard' ? 'hard' : 'normal'} AI` : 'AI vs AI'];
+  if (play && PL.career != null) what.push(`${CAR.journey(PL.cj || 'cloud').title}, stage ${PL.career + 1}`);
+  if (TU.on) what.push('a lesson');
+  what.push(new Date().toLocaleString());
+  const head = [`Arena game log: ${rep.players[0].name} vs ${rep.players[1].name}`, what.join(' · ')];
+  rep.players.forEach((p) => { if (p.rules) head.push(`${p.name}'s rules: ${p.rules.map((r) => r.name).join(', ')}`); });
+  const keys = play ? (PL.keys || PL.decks.map((d) => d.key || d.name)) : S.seats;
+  const foot = [`Replay: seed ${play ? PL.seed : W.seed}; decks ${keys.join(' vs ')}${play ? `; answers ${JSON.stringify(PL.answers)}` : ''}${play && PL.decks.some((d) => d.rules && d.rules.length) ? `; rules ${JSON.stringify(PL.decks.map((d) => d.rules || []))}` : ''}`];
+  return head.concat('', logLines(rep, play ? null : W.i), '', foot).join('\n');
+}
+// Copy text to the clipboard, the old way where the new one isn't allowed
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+async function copyLog(text) { toast((await copyText(text)) ? 'Game log copied' : 'Couldn’t copy the log on this device'); }
+// The last LOGS_MAX games keep their logs; if storage is full, the oldest go first
+const savedLogs = () => store.get(LOGS_KEY, {}) || {};
+function saveLog(id, text) {
+  const m = savedLogs();
+  m[id] = { at: Date.now(), text };
+  let ids = Object.keys(m).sort((a, b) => m[b].at - m[a].at).slice(0, LOGS_MAX);
+  for (;;) {
+    if (store.set(LOGS_KEY, Object.fromEntries(ids.map((k) => [k, m[k]])))) return;
+    if (ids.length <= 1) return;
+    ids = ids.slice(0, Math.ceil(ids.length / 2));
+  }
+}
+function openSavedLog(id) {
+  const x = savedLogs()[id], e = journalList().find((g) => g.id === id);
+  if (!x) return;
+  const box = $('#logView');
+  box.innerHTML = `<div class="rw-scrim" data-lv="close"></div><div class="rw-box lv-box" role="dialog" aria-labelledby="lvTitle"><h2 id="lvTitle">Game log</h2>`
+    + `<p class="rw-sub">${e ? `${esc(e.me.n)} vs ${esc(e.op.n)} · ${esc(new Date(e.at).toLocaleString())}` : ''}</p><pre class="lv-pre" tabindex="0">${esc(x.text)}</pre>`
+    + `<div class="cr-acts"><button type="button" class="pill pill-solid" data-lv="copy">Copy the log</button><button type="button" class="link-btn" data-lv="close">Close</button></div></div>`;
+  const was = !box.hidden;
+  box.hidden = false;
+  box.querySelector('[data-lv="copy"]').focus();
+  if (!was) UI.overlay.open('lv', () => closeSavedLog(true));
+}
+function closeSavedLog(viaHistory) { const box = $('#logView'); if (box.hidden) return; box.hidden = true; box.innerHTML = ''; if (viaHistory !== true) UI.overlay.closed('lv'); }
 // A game you played to the end goes in once: a reload of a finished game doesn't add it again. Lessons aren't recorded.
 function journalRecord() {
   if (TU.on || !JRN || !W.replay || W.mode !== 'play') return;
@@ -4451,6 +4527,7 @@ function journalRecord() {
   if (list.some((e) => e.id === id)) return;
   const secs = PL.t0 ? Math.min(7200, Math.round((Date.now() - PL.t0) / 1000)) : 0;
   store.set('arena.journal.v1', JRN.add(list, JRN.entryOf(W.replay, { id, ai: PL.ai || 'normal', decks: PL.decks, career: PL.career, cj: PL.cj, secs })));
+  saveLog(id, gameLogText());
 }
 const jFilter = (f) => (f === 'all' ? null : f === 'career' ? (e) => e.career != null : (e) => e.fmt === f);
 const colorPips = (c) => (c ? c.split('').map((x) => sym(x)).join('') : sym('C'));
@@ -4490,14 +4567,16 @@ function dayLabel(t) {
   if (d === today - 864e5) return 'Yesterday';
   return new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
-function gameRow(e) {
+function gameRow(e, logs) {
   const jy = e.career != null && window.ARENA_CAREER ? ARENA_CAREER.journey(e.cj || 'cloud') : null, stage = jy && jy.stages[e.career];
   const fin = !stage && window.ARENA_FINALS ? ARENA_FINALS.FINALS.find((f) => f.decks.some((d) => ARENA_FINALS.deckName(d) === e.me.n) && f.decks.some((d) => ARENA_FINALS.deckName(d) === e.op.n)) : null;
   const what = stage ? `${jy.title}, stage ${e.career + 1}: ${stage.title}` : `${fin ? `${fin.short} final` : e.fmt === 'commander' ? 'Commander' : 'Standard'} · ${e.ai === 'hard' ? 'Hard' : 'Normal'} AI`;
   const how = e.res === 'draw' ? (e.why === 'turns' ? 'Turn limit' : 'Both fell') : JRN.HOW[e.why] || '';
-  return `<li class="jg"><span class="jg-r ${e.res}" aria-label="${RES[e.res][1]}">${RES[e.res][0]}</span>`
+  const log = logs && logs[e.id];
+  return `<li class="jg${log ? ' has-log' : ''}"><span class="jg-r ${e.res}" aria-label="${RES[e.res][1]}">${RES[e.res][0]}</span>`
     + `<span class="jg-main"><b>vs ${esc(e.op.n)}</b><span>${esc(e.me.n)} · ${esc(what)}</span></span>`
-    + `<span class="jg-side"><b>Turn ${e.turns}</b>${esc(how)}<br>${new Date(e.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></li>`;
+    + `<span class="jg-side"><b>Turn ${e.turns}</b>${esc(how)}<br>${new Date(e.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>`
+    + `${log ? `<button type="button" class="icon-btn jg-log" data-jlog="${esc(e.id)}" aria-label="Game log" title="Game log">${icon('log')}</button>` : ''}</li>`;
 }
 function renderJournal() {
   const all = journalList();
@@ -4543,10 +4622,11 @@ function renderJournal() {
   const games = (jFilter(JV.filter) ? all.filter(jFilter(JV.filter)) : all).slice().reverse();
   const shown = games.slice(0, JV.shown);
   let html = '', day = null;
+  const logs = savedLogs();
   for (const e of shown) {
     const d = dayOf(e.at);
     if (d !== day) { html += `${day == null ? '' : '</ul>'}<h3 class="jg-day">${esc(dayLabel(e.at))}</h3><ul class="jg-list">`; day = d; }
-    html += gameRow(e);
+    html += gameRow(e, logs);
   }
   html += '</ul>';
   parts.push(`<section class="jr-games"><h2>Games</h2>${html}${games.length > shown.length ? `<div class="jr-more"><button type="button" class="pill" data-jr="more">Show more</button></div>` : ''}</section>`);
@@ -4960,7 +5040,9 @@ function wire() {
     if (f) { JV.filter = f.dataset.jf; JV.shown = 40; store.set('arena.jfilter.v1', JV.filter); renderJournal(); return; }
     const b = e.target.closest('[data-jr]');
     if (b && b.dataset.jr === 'more') { JV.shown += 60; renderJournal(); return; }
-    if (b && b.dataset.jr === 'clear' && confirm('Clear every game from the journal? This can’t be undone.')) { store.set('arena.journal.v1', []); renderJournal(); return; }
+    if (b && b.dataset.jr === 'clear' && confirm('Clear every game from the journal? This can’t be undone.')) { store.set('arena.journal.v1', []); store.set(LOGS_KEY, {}); renderJournal(); return; }
+    const lg = e.target.closest('[data-jlog]');
+    if (lg) { openSavedLog(lg.dataset.jlog); return; }
     const tip = e.target.closest('[data-tip]');
     if (tip) { const r = tip.getBoundingClientRect(); jTip(tip.dataset.tip, tip.dataset.tip2, r.left + r.width / 2, r.top); }
   });
@@ -5166,6 +5248,13 @@ function wire() {
   T.hands.addEventListener('click', () => { W.hands = !W.hands; store.set('arena.hands.v1', W.hands); T.hands.setAttribute('aria-pressed', String(W.hands)); render(W.i, true); });
   $('#cLog').addEventListener('click', () => (T.logpane.classList.contains('open') ? closeLog() : openLog()));
   $('#logClose').addEventListener('click', closeLog);
+  $('#logCopy').addEventListener('click', () => copyLog(gameLogText()));
+  $('#logView').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lv]');
+    if (!b) return;
+    if (b.dataset.lv === 'copy') copyLog($('#logView .lv-pre').textContent);
+    else closeSavedLog();
+  });
   T.scrub.addEventListener('input', () => { stop(); render(+T.scrub.value, false); });
   T.log.addEventListener('click', (e) => { if (W.mode === 'play') return; const b = e.target.closest('.e[data-f]'); if (b) { stop(); render(+b.dataset.f, false); } });
   T.banner.addEventListener('click', (e) => {
