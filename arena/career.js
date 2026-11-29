@@ -3,6 +3,8 @@
    The hero starts with a plain deck and their keepsake (the Buster Sword, the One Ring); each win earns a pack of new
    cards from their world that replace their weakest ones, and on Frodo's road friends give him gifts as well. The
    villains get tougher as they go: better cards, the hard AI (from the third stage for Cloud, the fourth for Frodo), and more life.
+   On Frodo's road each villain also changes one rule of the fight (stage.rule), and three camps between fights each offer
+   a choice of two blessings that last the rest of the journey (journey.camps); both are fight rules defined in rules.js.
    Data and rules only: functions take the engine (A) and the compiled card pool, so the page and Node tests share them. */
 (function (root, factory) {
   const C = factory();
@@ -34,35 +36,36 @@
       text: 'The legend of SOLDIER waits where the Planet’s memories flow. He has seen how this ends. Prove him wrong.' },
   ];
   // Frodo's road: the villains of The Lord of the Rings, in the order he meets them. A gift comes with the reward for
-  // clearing a stage (Bilbo's in Rivendell, the elves' in Lothlórien) and stays in the deck for good.
+  // clearing a stage (Bilbo's in Rivendell, the elves' in Lothlórien) and stays in the deck for good. Each villain brings a
+  // rule to the fight (rules.js); lifeWas and qWas are how a villain was before the rules came, for resuming a fight saved then.
   const FRODO_STAGES = [
-    { id: 'lobelia', cmd: 'Lobelia Sackville-Baggins', title: 'The Sackville-Bagginses', deck: 'Sackville-Baggins Spoons', where: 'Bag End', ai: 'normal', q: 0.3, life: 24, arch: 'midrange',
+    { id: 'lobelia', rule: 'umbrella', cmd: 'Lobelia Sackville-Baggins', title: 'The Sackville-Bagginses', deck: 'Sackville-Baggins Spoons', where: 'Bag End', ai: 'normal', q: 0.3, life: 24, arch: 'midrange',
       text: 'Bilbo has gone, and his cousin Lobelia has come for Bag End and every spoon in it. Show her the door before you set out.' },
-    { id: 'ferny', cmd: 'Bill Ferny, Bree Swindler', title: 'The Swindler', deck: 'Bree-land Crooks', where: 'Bree', ai: 'normal', q: 0.36, life: 28, arch: 'aggro',
+    { id: 'ferny', rule: 'prices', cmd: 'Bill Ferny, Bree Swindler', title: 'The Swindler', deck: 'Bree-land Crooks', where: 'Bree', ai: 'normal', q: 0.36, life: 28, arch: 'aggro',
       text: 'A sly man in Bree watches the road and sells what he sees. Get past him before the riders in black hear about you.' },
-    { id: 'riders', cmd: 'Lord of the Nazgûl', title: 'The Black Riders', deck: 'The Nine Riders', where: 'Weathertop', ai: 'normal', q: 0.3, life: 24, arch: 'control',
+    { id: 'riders', rule: 'night', cmd: 'Lord of the Nazgûl', title: 'The Black Riders', deck: 'The Nine Riders', where: 'Weathertop', ai: 'normal', q: 0.3, life: 24, arch: 'control',
       include: ['Nazgûl', 'Ringwraiths'],
       gift: { cards: ['Sting, the Glinting Dagger', 'Mithril Coat'], from: 'Bilbo’s gifts', text: 'In Rivendell, Bilbo gives you his old sword Sting and a shirt of mithril rings.' },
       text: 'Dark shapes climb the hill by moonlight, and they are looking for you. Hold the summit until morning.' },
-    { id: 'watcher', cmd: 'The Watcher in the Water', title: 'The Watcher', deck: 'The Doors of Durin', where: 'The West-gate of Moria', ai: 'hard', q: 0.54, life: 36, arch: 'control',
+    { id: 'watcher', rule: 'grip', cmd: 'The Watcher in the Water', title: 'The Watcher', deck: 'The Doors of Durin', where: 'The West-gate of Moria', ai: 'hard', q: 0.54, life: 40, lifeWas: 36, arch: 'control',
       text: 'Something in the still, dark lake by the gate has been waiting a very long time, and it reaches for whoever comes near the doors.' },
-    { id: 'balrog', cmd: 'The Balrog, Durin\'s Bane', title: 'Durin’s Bane', deck: 'The Deeps of Moria', where: 'The Bridge of Khazad-dûm', ai: 'hard', q: 0.3, life: 28, arch: 'midrange',
+    { id: 'balrog', rule: 'udun', cmd: 'The Balrog, Durin\'s Bane', title: 'Durin’s Bane', deck: 'The Deeps of Moria', where: 'The Bridge of Khazad-dûm', ai: 'hard', q: 0.3, life: 20, lifeWas: 28, arch: 'midrange',
       include: ['Swarming of Moria', 'Moria Marauder'],
       gift: { cards: ['Phial of Galadriel', 'Lembas'], from: 'Gifts of Lothlórien', text: 'In Lothlórien the elves send you on with waybread and a phial of starlight.' },
       text: 'Something old woke in the dark under the mountains, wrapped in shadow and flame. The bridge is narrow and the drums are getting closer.' },
-    { id: 'saruman', cmd: 'Saruman, the White Hand', title: 'The White Hand', deck: 'Uruk-hai of Isengard', where: 'Amon Hen', ai: 'hard', q: 0.45, life: 36, arch: 'midrange',
+    { id: 'saruman', rule: 'forges', cmd: 'Saruman, the White Hand', title: 'The White Hand', deck: 'Uruk-hai of Isengard', where: 'Amon Hen', ai: 'hard', q: 0.32, qWas: 0.45, life: 36, arch: 'midrange',
       include: ['Fire of Orthanc', 'Treason of Isengard'],
       text: 'The wizard of Isengard wants the Ring for himself, and his Uruk-hai have caught the Fellowship by the river. Break away before they surround you.' },
-    { id: 'gollum', cmd: 'Gollum, Obsessed Stalker', title: 'The Stalker', deck: 'Precious', where: 'The Dead Marshes', ai: 'hard', q: 0.62, life: 40, arch: 'aggro',
+    { id: 'gollum', rule: 'precious', cmd: 'Gollum, Obsessed Stalker', title: 'The Stalker', deck: 'Precious', where: 'The Dead Marshes', ai: 'hard', q: 0.62, life: 40, arch: 'aggro',
       include: ['Gollum\'s Bite', 'The Torment of Gollum'],
       text: 'Something has followed you since Moria, padding along behind and whispering about its precious. Tonight it stops following.' },
-    { id: 'witchking', cmd: 'Witch-king of Angmar', title: 'The Witch-king', deck: 'Host of Minas Morgul', where: 'Minas Morgul', ai: 'hard', q: 0.45, life: 32, arch: 'aggro',
+    { id: 'witchking', rule: 'terror', cmd: 'Witch-king of Angmar', title: 'The Witch-king', deck: 'Host of Minas Morgul', where: 'Minas Morgul', ai: 'hard', q: 0.45, life: 32, arch: 'aggro',
       include: ['Mordor Muster', 'Nazgûl'],
       text: 'The gates of the dead city swing open and an army marches out under a pale light, its captain riding at the front. He has sensed the Ring.' },
-    { id: 'shelob', cmd: 'Shelob, Child of Ungoliant', title: 'Shelob’s Lair', deck: 'Webs of Cirith Ungol', where: 'Cirith Ungol', ai: 'hard', q: 0.5, life: 40, arch: 'midrange',
+    { id: 'shelob', rule: 'webs', cmd: 'Shelob, Child of Ungoliant', title: 'Shelob’s Lair', deck: 'Webs of Cirith Ungol', where: 'Cirith Ungol', ai: 'hard', q: 0.5, life: 40, arch: 'midrange',
       include: ['Shelob\'s Ambush', 'Mineshaft Spider'],
       text: 'Your guide has led you into a tunnel thick with webs and old bones, and something enormous is waiting in the dark.' },
-    { id: 'sauron', cmd: 'Sauron, the Dark Lord', title: 'The Dark Lord', deck: 'The Fires of Mount Doom', where: 'Mount Doom', ai: 'hard', q: 0.62, life: 45, arch: 'midrange', boss: true,
+    { id: 'sauron', rule: 'eye', cmd: 'Sauron, the Dark Lord', title: 'The Dark Lord', deck: 'The Fires of Mount Doom', where: 'Mount Doom', ai: 'hard', q: 0.62, life: 38, lifeWas: 45, arch: 'midrange', boss: true,
       include: ['Relic of Sauron', 'Sauron\'s Ransom', 'Lidless Gaze'],
       text: 'You stand at the edge of the fire with the Ring heavy around your neck, and the Dark Lord knows where you are. Finish what you started.' },
   ];
@@ -81,11 +84,20 @@
       id: 'frodo', set: 'LTR', hero: 'Frodo', his: 'his', title: 'Frodo’s Journey', world: 'Middle-earth',
       start: 'Frodo, Sauron\'s Bane', sword: 'The One Ring', deck: 'The Ring-bearer', seed: 7001, stages: FRODO_STAGES, plain: 'core',
       kinds: ['Heirlooms', 'Companions', 'Lore'],
-      intro: 'Ten Commander fights across Middle-earth, from Bag End to the fires of Mount Doom. Frodo starts with a plain deck and the One Ring; every win earns a pack of new cards, and friends on the road give him gifts.',
+      intro: 'Ten Commander fights across Middle-earth, from Bag End to the fires of Mount Doom. Frodo starts with a plain deck and the One Ring; every win earns a pack of new cards, each villain changes one rule of the fight, and three camps on the road offer blessings that last.',
       begin: ['Frodo begins with ', 'Frodo, Sauron’s Bane', ' as his commander, the One Ring and a deck of plain white and black cards. Pay to make him a Scout, then a Rogue: once the Ring has tempted you four times, a Rogue Frodo who hits a player wins the game. Losing costs nothing: you can fight a stage as often as it takes.'],
       road: 'The road to Mount Doom', beaten: 'The Ring is destroyed',
       doneTitle: 'The Ring is destroyed', doneText: 'The Ring falls into the fire, and the Dark Lord’s tower comes down.',
       blurb: 'Frodo, the One Ring and the cards he has picked up on the road',
+      // Safe places on the road: after the fight at index `after`, Frodo rests and takes one of two blessings (rules.js) for good
+      camps: [
+        { id: 'rivendell', after: 2, name: 'Rivendell', title: 'The Last Homely House', options: ['healing', 'counsel'],
+          text: 'Elrond’s house in the hidden valley. His healing draws the Morgul splinter out of your shoulder, and his council sends you south.' },
+        { id: 'lorien', after: 4, name: 'Lothlórien', title: 'The Golden Wood', options: ['mirror', 'cloak'],
+          text: 'The elves of the Golden Wood take you in after Moria. The Lady Galadriel shows you her mirror, and her people weave grey cloaks.' },
+        { id: 'ithilien', after: 6, name: 'Henneth Annûn', title: 'The Window on the West', options: ['rangers', 'staves'],
+          text: 'Faramir’s rangers shelter you for a night in their hidden cave behind a waterfall, then send you on with staves for the climb.' },
+      ],
     },
   };
   const IDS = ['cloud', 'frodo'];
@@ -111,17 +123,20 @@
   // Cards that never leave the hero's deck: the keepsake and every gift
   const keepsakes = (J) => [J.sword].concat(...J.stages.map((st) => (st.gift ? st.gift.cards : [])));
 
-  // A villain's deck: their colours, cards up to the stage's quality, built the way every commander deck is built
-  function stageDeck(A, pool, k, j) {
+  // A villain's deck: their colours, cards up to the stage's quality, built the way every commander deck is built.
+  // legacy: the villain as they were before fights had rules (qWas, lifeWas), so a fight saved back then resumes as it was played
+  function stageDeck(A, pool, k, j, legacy) {
     const J = journey(j), st = J.stages[k];
     const cmd = named(pool, st.cmd);
     const ok = inIdentity(A, cmd);
     const cands = pool.filter((d) => !isLand(d) && d.name !== cmd.name && ok(d));
-    const cap = quantile(cands.map((d) => d.value), st.q);
+    const cap = quantile(cands.map((d) => d.value), legacy && st.qWas != null ? st.qWas : st.q);
     const keep = new Set((st.include || []).map(norm));
     const sub = pool.filter((d) => isLand(d) || (d.name !== cmd.name && ok(d) && (d.value <= cap || keep.has(d.name))));
     const deck = A.buildCommanderDeck(sub, { commander: cmd, archetype: st.arch, seed: J.seed + k * 37, name: norm(st.deck), include: [...keep].filter((n) => sub.some((d) => d.name === n)) });
-    if (st.life) deck.life = st.life;
+    const life = legacy && st.lifeWas ? st.lifeWas : st.life;
+    if (life) deck.life = life;
+    deck.rules = st.rule && !legacy ? [st.rule] : []; // the villain's twist on the fight (rules.js)
     return deck;
   }
 
@@ -165,7 +180,23 @@
     n[big] += count - n.reduce((t, x) => t + x, 0);
     const lands = id.map((c, k) => ({ def: named(pool, BASIC[c]), n: n[k] })).filter((x) => x.def && x.n > 0);
     const list = spells.map((def) => ({ def, n: 1 })).concat(lands);
-    return A.deckFromList(J.deck, id, 'midrange', list, { commander: cmd, format: 'commander' });
+    const deck = A.deckFromList(J.deck, id, 'midrange', list, { commander: cmd, format: 'commander' });
+    deck.rules = blessingsOf(run); // what the camps on the road have given
+    return deck;
+  }
+
+  // Camps: the blessings taken so far (rule ids, in the order of the road), and the camp waiting to be visited.
+  // A camp comes once the fight before it is won and its reward chosen; a run from before camps existed meets them as it carries on.
+  const campsOf = (run) => journey(run).camps || [];
+  const blessingsOf = (run) => campsOf(run).map((cp) => run.camps && run.camps[cp.id]).filter(Boolean);
+  function campDue(run) {
+    if (!run || run.done || run.reward) return null;
+    return campsOf(run).find((cp) => cp.after < run.stage && !(run.camps && run.camps[cp.id])) || null;
+  }
+  function takeBlessing(run, campId, rule) {
+    const cp = campsOf(run).find((x) => x.id === campId);
+    if (!cp || !cp.options.includes(rule) || (run.camps && run.camps[campId])) return run;
+    return Object.assign({}, run, { camps: Object.assign({}, run.camps, { [campId]: rule }) });
   }
 
   // Three packs of four cards from the hero's world to choose from after a win, better the further they have come
@@ -229,5 +260,5 @@
     return next;
   }
 
-  return { JOURNEYS, IDS, journey, STAGES, CLOUD, PACK, KINDS, norm, stageDeck, newRun, heroDeck, cloudDeck: heroDeck, packsFor, giftFor, addCards, afterFight };
+  return { JOURNEYS, IDS, journey, STAGES, CLOUD, PACK, KINDS, norm, stageDeck, newRun, heroDeck, cloudDeck: heroDeck, packsFor, giftFor, addCards, afterFight, campsOf, blessingsOf, campDue, takeBlessing };
 });

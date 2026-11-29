@@ -466,6 +466,10 @@ svg.i .fill { fill: currentColor; }
 .ringc i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; }
 .monc { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 700 12.5px/1 var(--sans); color: var(--accent); padding: 5px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 11%, transparent); white-space: nowrap; cursor: help; }
 .monc svg.i { width: 13px; height: 13px; }
+.rulec { flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 13em; font: 700 12.5px/1 var(--sans); color: var(--bad); padding: 5px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); background: color-mix(in srgb, currentColor 9%, transparent); white-space: nowrap; cursor: help; }
+.rulec span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rulec svg.i { flex: none; width: 13px; height: 13px; }
+.rulec.bl { color: var(--accent); }
 .pool { margin-top: 20px; }
 .sets-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 0 4px; scrollbar-width: thin; }
 .setchip { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--btn); box-shadow: var(--sh-1); color: var(--text); font: 700 14.5px/1.1 var(--sans); text-align: left; }
@@ -1043,6 +1047,35 @@ svg.i .fill { fill: currentColor; }
 .cr-st.boss .th { box-shadow: 0 0 0 2px var(--m); }
 .cr-foot { margin: 26px 0 0; display: flex; justify-content: center; }
 .cr-done h2 { color: var(--m); }
+/* Each fight's rule, and the blessings from the camps on the road */
+.cr-law { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin-top: 14px; max-width: 62ch; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--m) 50%, transparent); background: color-mix(in srgb, var(--m) 9%, var(--surface)); }
+.cr-law svg.i { grid-row: span 2; width: 22px; height: 22px; margin-top: 1px; color: var(--m); }
+.cr-law b { font: 700 15.5px/1.3 var(--sans); }
+.cr-law span { font-size: 14.5px; line-height: 1.45; }
+.cr-st .lw { display: flex; align-items: center; gap: 5px; margin-top: 4px; font: 600 12.5px/1.25 var(--sans); color: var(--m); }
+.cr-st .lw svg.i { flex: none; width: 13px; height: 13px; }
+.cr-st.camp { background: color-mix(in srgb, var(--m) 6%, var(--surface)); border-style: dashed; }
+.cr-st.camp .th { border-radius: 50%; background-size: cover; }
+.cr-st.camp.done .r { color: var(--m); }
+.cr-campnote { justify-content: flex-start; flex-wrap: nowrap; }
+.cr-campnote img { flex: none; width: 52px; height: 52px; }
+.cr-campnote p { flex: 1; min-width: 0; }
+.cr-bl .chip.bless { display: inline-flex; align-items: center; gap: 7px; padding-left: 4px; border-color: color-mix(in srgb, var(--m) 55%, transparent); }
+.cr-bl .chip.bless img { width: 24px; height: 24px; border-radius: 50%; }
+/* The camp: two blessings, one to keep */
+.cp-box { width: min(780px, 100%); }
+.cp-head { display: flex; align-items: center; gap: 16px; }
+.cp-medal { flex: none; width: 92px; height: 92px; filter: drop-shadow(0 6px 16px rgb(0 0 0 / .3)); }
+.cp-head .cr-kick { margin-bottom: 4px; }
+.cp-title { margin: 4px 0 0; color: var(--muted); font: 600 14.5px/1.3 var(--sans); }
+.cp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.cp-opt { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 18px 18px; text-align: center; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--sh-2); }
+.cp-opt img { width: 128px; height: 128px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .28)); }
+.cp-tx { flex: 1; }
+.cp-opt h3 { margin: 2px 0 6px; font: 800 21px/1.15 var(--serif); }
+.cp-opt p { margin: 0; max-width: 34ch; font-size: 15px; line-height: 1.45; }
+.cp-opt .pill { justify-content: center; min-width: 140px; }
+.cp-done { margin-top: 12px; }
 
 /* Rewards: three packs after a win */
 .rw { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 20px; }
@@ -1169,6 +1202,18 @@ svg.i .fill { fill: currentColor; }
   .cr-st .n { width: 30px; height: 30px; }
   .cr-st .th { width: 46px; height: 46px; }
   .cr-st .r { grid-column: 3; text-align: left; margin-top: -4px; }
+  .cp-head { gap: 12px; }
+  .cp-medal { width: 72px; height: 72px; }
+  .cp-opts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cp-opt { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px 14px; padding: 14px; text-align: left; }
+  .cp-opt img { width: 76px; height: 76px; }
+  .cp-opt .pill { grid-column: 1 / -1; }
+  /* The top player's bar is tight on a phone: their rule shows as its icon, and a tap reads it out */
+  .cr-campnote { flex-wrap: wrap; }
+  .cr-campnote p { flex: 1 1 0; }
+  .cr-campnote .pill { flex: 1 0 100%; justify-content: center; }
+  .rulec.far { padding: 5px 7px; }
+  .rulec.far span { display: none; }
   .rw { padding: 0; place-items: stretch; }
   .rw-box { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding: calc(var(--safe-t) + 18px) 14px calc(var(--safe-b) + 24px); }
   .rw-box h2 { font-size: 26px; }
@@ -1351,7 +1396,7 @@ svg.i .fill { fill: currentColor; }
 <div class="insp" id="insp" role="dialog" aria-modal="true" aria-labelledby="inspName" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
 
-<script src="engine.js?v=18"></script>
+<script src="engine.js?v=19"></script>
 <script src="ltr.js?v=1"></script>
 <script src="fin.js?v=1"></script>
 <script src="msh.js?v=4"></script>
@@ -1365,12 +1410,13 @@ svg.i .fill { fill: currentColor; }
 <script src="fic.js?v=2"></script>
 <script src="msc.js?v=1"></script>
 <script src="std.js?v=2"></script>
+<script src="rules.js?v=1"></script>
 <script src="decks.js?v=3"></script>
 <script src="commanders.js?v=3"></script>
 <script src="sets.js?v=4"></script>
 <script src="tutorial.js?v=4"></script>
 <script src="glossary.js?v=8"></script>
-<script src="career.js?v=2"></script>
+<script src="career.js?v=3"></script>
 <script src="finals.js?v=2"></script>
 <script src="journal.js?v=2"></script>
 <script>
@@ -1415,6 +1461,8 @@ const ICON = {
   undo: '<path d="M9 7.5h6.2a4.3 4.3 0 0 1 0 8.6H9.5"/><path d="M11.8 4.6L8.8 7.5l3 3"/>',
   ext: '<path d="M13.5 5.5h5v5M18.5 5.5L11 13M16.5 13.5v4a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V9.5A1.5 1.5 0 0 1 7 8h4"/>',
   search: '<circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.4 15.4l4.6 4.6"/>',
+  alert: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4v5.6"/><circle class="fill" cx="12" cy="16.5" r="1.2"/>',
+  camp: '<path d="M5 19.5l14-3.6M19 19.5L5 15.9"/><path d="M12 4.2c2.7 2.5 4 4.7 4 6.7a4 4 0 0 1-8 0c0-1.3.6-2.4 1.7-3.4.2 1.3.8 2 1.7 2.2-.4-2 0-3.8.6-5.5z"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICON[name]}</svg>`;
 
@@ -2703,6 +2751,14 @@ function setView(view, push) {
   const y = !push && view !== 'watch' ? SCROLL[view] : 0;
   if (y) requestAnimationFrame(() => window.scrollTo(0, y));
 }
+// A player's fight rules (a career villain's twist, or the blessings from camps) as one chip by their name; tap to read them
+function rulesChip(rules, top) {
+  if (!rules || !rules.length) return '';
+  const bless = rules.every((r) => RULE(r.id) && RULE(r.id).blessing);
+  const label = rules.length === 1 ? (RULE(rules[0].id) || {}).short || rules[0].name : `${rules.length} ${bless ? 'blessings' : 'rules'}`;
+  const all = rules.map((r) => `${r.name}: ${r.text}`).join(' ');
+  return `<button type="button" class="rulec${bless ? ' bl' : ''}${top ? ' far' : ''}" title="${esc(all)}" aria-label="${esc(all)}">${icon(bless ? 'sparkle' : 'alert')}<span>${esc(label)}</span></button>`;
+}
 function buildSides() {
   for (const pi of [0, 1]) {
     const pl = W.replay.players[pi];
@@ -2720,6 +2776,7 @@ function buildSides() {
         <span class="mana" title="Untapped mana"><b class="mn">0</b> mana</span>
         <button type="button" class="ringc" hidden></button>
         <button type="button" class="monc" hidden title="The monarch draws a card at the beginning of their end step. Deal combat damage to the monarch to take the crown.">${icon('crown')}Monarch</button>
+        ${rulesChip(pl.rules, pi === 1)}
         ${mine ? '<span class="grow"></span><div class="row-zone hand myhand" aria-label="Your hand"></div>' : '<div class="row-zone hand" aria-label="Hand"></div>'}
         <span class="zones">
           ${cmdFmt && !mine ? '<span class="pile cmdz" title="Command zone"><span class="stack cz"></span><span class="lbl">Commander</span><b class="taxn"></b></span>' : ''}
@@ -3678,7 +3735,7 @@ function closeSpotlight(run) {
 // it ended, but no longer waits in the lobby. Lessons aren't saved.
 function persistGame(r) {
   if (PL.keys) store.set('arena.play.v1', { v: PL.legacy ? 1 : 2, a: PL.keys[0], b: PL.keys[1], seed: PL.seed, answers: PL.answers, ai: PL.ai, memo: PL.ai === 'hard' ? PL.memo : undefined, turn: r.done ? W.replay.turns : r.req.turn, names: PL.decks.map((d) => d.name), at: Date.now(), done: r.done || undefined });
-  if (PL.career != null) store.set(crKey(PL.cj || 'cloud', true), { k: PL.career, seed: PL.seed, answers: PL.answers, ai: PL.ai, memo: PL.ai === 'hard' ? PL.memo : undefined, turn: r.done ? W.replay.turns : r.req.turn, done: r.done || undefined });
+  if (PL.career != null) store.set(crKey(PL.cj || 'cloud', true), { k: PL.career, seed: PL.seed, answers: PL.answers, ai: PL.ai, memo: PL.ai === 'hard' ? PL.memo : undefined, turn: r.done ? W.replay.turns : r.req.turn, done: r.done || undefined, rules: PL.decks.map((d) => d.rules || []) });
   if (r.done) { journalRecord(); if (PL.career != null) careerResult(r); }
 }
 function settle(r) {
@@ -4593,8 +4650,13 @@ function careerStartFight(resume) {
   const sv = careerGame(j);
   S.backTo = 'career';
   const decks = [careerMe(j), careerFoe(k, j)];
-  if (resume && sv && !sv.done && sv.k === k) playStart(sv.seed, sv.answers, { decks, career: k, cj: j, ai: sv.ai, memo: sv.memo || null });
-  else playStart(newSeed(), [], { decks, career: k, cj: j, ai: st.ai });
+  if (resume && sv && !sv.done && sv.k === k) {
+    // A fight resumes as it began: with the rules it was saved with, or, if it was saved before fights had rules,
+    // with none, and the villain as they were then
+    const foe = decks[1], was = sv.rules ? decks.map((d, i) => Object.assign({}, d, { rules: sv.rules[i] || [] }))
+      : [Object.assign({}, decks[0], { rules: [] }), Object.assign(CAR.stageDeck(Arena, careerPool(), k, j, true), { key: foe.key, by: foe.by, blurb: foe.blurb, face: foe.face, accent: foe.accent, size: foe.size })];
+    playStart(sv.seed, sv.answers, { decks: was, career: k, cj: j, ai: sv.ai, memo: sv.memo || null });
+  } else playStart(newSeed(), [], { decks, career: k, cj: j, ai: st.ai });
 }
 // A career game has ended: the journey moves on after a win, and a pack of cards waits to be chosen
 function careerResult(r) {
@@ -4613,6 +4675,9 @@ function careerDoneText(run) {
   return `${plural(fights, 'fight')}, ${plural(wins, 'win')}, ${plural(run.got.length, 'new card')} along the way.`;
 }
 const crBg = (name) => `data-art="${esc(name)}" style="${artOf(name) ? `background-image:url(&quot;${esc(artOf(name))}&quot;)` : ''}"`;
+// Fight rules (rules.js): a villain's twist on a fight, or a blessing from a camp
+const RULE = (id) => (id && Arena.RULES && Arena.RULES[id]) || null;
+const lawHTML = (id) => { const r = RULE(id); return r ? `<div class="cr-law">${icon(r.blessing ? 'sparkle' : 'alert')}<b>${esc(r.name)}</b><span>${esc(r.text)}</span></div>` : ''; };
 // The two journeys side by side, the one on show pressed
 function careerPicker() {
   return `<div class="cr-pick" role="group" aria-label="Choose a journey">${CAR.IDS.map((id) => {
@@ -4637,6 +4702,8 @@ function renderCareer() {
     parts.push(`<div class="cr-note"><p>${esc(J.begin[0])}<b>${esc(J.begin[1])}</b>${esc(J.begin[2])}</p><button type="button" class="pill pill-solid" data-cr="new">${icon('swords')}Begin the journey</button></div>`);
   } else {
     if (run.reward) parts.push(`<div class="cr-note"><p><b>Stage ${run.reward.k + 1} cleared.</b> Choose your reward before the next fight.</p><button type="button" class="pill pill-solid" data-cr="reward">${icon('sparkle')}Choose your reward</button></div>`);
+    const camp = CAR.campDue(run);
+    if (camp) parts.push(`<div class="cr-note cr-campnote"><img class="medal" src="../img/camp-${esc(camp.id)}.webp" alt="" width="52" height="52"><p><b>You reach ${esc(camp.name)}.</b> Rest, and choose a blessing for the rest of the journey.</p><button type="button" class="pill pill-solid" data-cr="camp">${icon('camp')}Make camp</button></div>`);
     const sv = careerGame(j);
     if (!run.done && sv && !sv.done && sv.k === k && !run.reward) parts.push(`<div class="cr-note"><p><b>Your fight is waiting.</b> ${esc(J.stages[k].title)}, turn ${sv.turn || 1}.</p><button type="button" class="pill pill-solid" data-cr="resume">${icon('play')}Resume</button></div>`);
     if (run.done) {
@@ -4649,21 +4716,31 @@ function renderCareer() {
       parts.push(`<section class="cr-next${st.boss ? ' boss' : ''}"><div class="cr-next-art" ${bg(CAR.norm(st.cmd))}></div><div class="cr-next-body">`
         + `<p class="cr-stage">${st.boss ? 'Final stage' : `Stage ${k + 1} of ${N}`} · ${esc(st.where)}</p><h2>${esc(st.title)}</h2>`
         + `<p class="cr-foe"><span class="cols">${colorsHTML(foe.colors)}</span><span>${esc(CAR.norm(st.cmd))}</span></p>`
-        + `<p class="cr-text">${esc(st.text)}</p><p class="cr-rules">${esc(rules)}</p>`
-        + `<div class="cr-acts"><button type="button" class="pill pill-solid" data-cr="fight"${run.reward ? ' disabled' : ''}>${icon('swords')}${tries ? 'Fight again' : 'Fight'}</button><button type="button" class="link-btn" data-cr="foe">See their deck</button></div></div></section>`);
+        + `<p class="cr-text">${esc(st.text)}</p>${lawHTML(st.rule)}<p class="cr-rules">${esc(rules)}</p>`
+        + `<div class="cr-acts"><button type="button" class="pill pill-solid" data-cr="fight"${run.reward || camp ? ' disabled' : ''}>${icon('swords')}${tries ? 'Fight again' : 'Fight'}</button><button type="button" class="link-btn" data-cr="foe">See their deck</button></div></div></section>`);
     }
     const me = careerMe(j);
     const got = run.got.slice(-8).reverse();
+    const bl = CAR.blessingsOf(run).filter(RULE);
     parts.push(`<section class="cr-deck"><span class="cr-deck-art" ${bg(run.cmd)}></span><span class="cr-deck-tx"><h3>${esc(me.name)}</h3><p>${esc(run.cmd)} · ${me.size} cards · ${plural(run.got.length, 'card')} earned</p></span>`
       + `<button type="button" class="pill" data-cr="deck">See the deck</button>`
+      + `${bl.length ? `<div class="cr-new cr-bl"><span class="lbl">Blessings</span>${bl.map((id) => `<button type="button" class="chip bless" data-rule="${esc(id)}"><img src="../img/bless-${esc(id)}.webp" alt="" width="24" height="24">${esc(RULE(id).name)}</button>`).join('')}</div>` : ''}`
       + `${got.length ? `<div class="cr-new"><span class="lbl">Latest cards</span>${got.map((n) => `<button type="button" class="chip got" data-keycard="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}</section>`);
   }
+  // The road: every fight with its rule, and the camps between them
+  const camps = CAR.campsOf(run || { j }), due = run && CAR.campDue(run);
   parts.push(`<section class="cr-path"><h2>${esc(J.road)}</h2><ol class="cr-steps">${J.stages.map((st, i) => {
     const state = run && (i < k || run.done) ? 'done' : run && i === k ? 'now' : 'locked';
     const win = run && run.fights.find((f) => f.k === i && f.won);
     const r = state === 'done' ? (win ? `Won on turn ${win.turns}` : 'Cleared') : state === 'now' ? 'Up next' : st.boss ? 'Final boss' : '';
-    return `<li class="cr-st ${state}${st.boss ? ' boss' : ''}"><span class="n">${state === 'done' ? icon('check') : i + 1}</span><span class="th" ${bg(CAR.norm(st.cmd))}></span>`
-      + `<span><b>${esc(st.title)}</b><span class="s">${esc(CAR.norm(st.cmd))} · ${esc(st.where)}</span></span><span class="r">${r}</span></li>`;
+    const law = RULE(st.rule);
+    const row = `<li class="cr-st ${state}${st.boss ? ' boss' : ''}"><span class="n">${state === 'done' ? icon('check') : i + 1}</span><span class="th" ${bg(CAR.norm(st.cmd))}></span>`
+      + `<span><b>${esc(st.title)}</b><span class="s">${esc(CAR.norm(st.cmd))} · ${esc(st.where)}</span>${law ? `<span class="lw">${icon('alert')}${esc(law.name)}</span>` : ''}</span><span class="r">${r}</span></li>`;
+    const cp = camps.find((c) => c.after === i);
+    if (!cp) return row;
+    const took = run && run.camps && run.camps[cp.id], cs = took ? 'done' : due && due.id === cp.id ? 'now' : 'locked';
+    return row + `<li class="cr-st camp ${cs}"><span class="n">${took ? icon('check') : icon('camp')}</span><span class="th" style="background-image:url(&quot;../img/camp-${esc(cp.id)}.webp&quot;)"></span>`
+      + `<span><b>${esc(cp.name)}</b><span class="s">Camp · ${esc(cp.title)}</span>${took && RULE(took) ? `<span class="lw">${icon('sparkle')}${esc(RULE(took).name)}</span>` : ''}</span><span class="r">${cs === 'done' ? 'Blessed' : cs === 'now' ? 'Make camp' : 'A choice of blessings'}</span></li>`;
   }).join('')}</ol></section>`);
   if (run && !run.done) parts.push(`<p class="cr-foot"><button type="button" class="link-btn" data-cr="reset">Start ${esc(J.hero)}’s journey over</button></p>`);
   $('#careerBody').innerHTML = parts.join('');
@@ -4675,6 +4752,36 @@ function openCareer(push = true, j) {
   renderCareer();
   const run = careerRun();
   if (run && run.reward && CR.autoReward) { CR.autoReward = false; openReward(); }
+  else if (run && CAR.campDue(run) && CR.autoReward) { CR.autoReward = false; openCamp(); }
+}
+// A camp on the road: two blessings, one to keep for the rest of the journey
+function openCamp() {
+  const j = crJ(), run = careerRun(j), cp = CAR.campDue(run);
+  if (!cp) return;
+  const box = $('#crReward');
+  box.innerHTML = `<div class="rw-scrim" data-rw="close"></div><div class="rw-box cp-box" role="dialog" aria-labelledby="cpTitle">
+    <div class="cp-head"><img class="medal cp-medal" src="../img/camp-${esc(cp.id)}.webp" alt="" width="92" height="92"><div><p class="cr-kick">Camp</p><h2 id="cpTitle">${esc(cp.name)}</h2><p class="cp-title">${esc(cp.title)}</p></div></div>
+    <p class="rw-sub">${esc(cp.text)} Choose one blessing. It lasts for the rest of the journey.</p>
+    <div class="cp-opts">${cp.options.filter(RULE).map((id) => { const r = RULE(id); return `<section class="cp-opt"><img src="../img/bless-${esc(id)}.webp" alt="" width="128" height="128"><div class="cp-tx"><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p></div><button type="button" class="pill pill-solid" data-bless="${esc(id)}" aria-label="Choose ${esc(r.name)}">${icon('sparkle')}Choose</button></section>`; }).join('')}</div>
+    <p class="rw-hint">You can close this and choose later; the next fight waits until you do.</p></div>`;
+  const was = !box.hidden;
+  box.hidden = false;
+  box.querySelector('[data-bless]').focus();
+  if (!was) UI.overlay.open('rw', () => closeReward(true));
+}
+function takeBless(id) {
+  const j = crJ(), J = CAR.journey(j), run = careerRun(j), cp = CAR.campDue(run), r = RULE(id);
+  if (!cp || !r) return;
+  const next = CAR.takeBlessing(run, cp.id, id);
+  if (next === run) return;
+  careerSave(next, j);
+  const more = CAR.campDue(next);
+  const box = $('#crReward .rw-box');
+  box.innerHTML = `<div class="cp-head"><img class="medal cp-medal" src="../img/bless-${esc(id)}.webp" alt="" width="92" height="92"><div><p class="cr-kick">${esc(cp.name)}</p><h2>${esc(r.name)}</h2></div></div>`
+    + `<p class="rw-sub cp-done">${esc(r.text)} It stays with ${esc(J.hero)} for the rest of the journey.</p>`
+    + `<div class="cr-acts">${more ? `<button type="button" class="pill pill-solid" data-rw="camp">${icon('camp')}On to ${esc(more.name)}</button>` : `<button type="button" class="pill pill-solid" data-rw="fight">${icon('swords')}On to stage ${next.stage + 1}</button>`}<button type="button" class="link-btn" data-rw="close">Back to the journey</button></div>`;
+  box.querySelector('[data-rw]').focus();
+  renderCareer();
 }
 // The reward: three packs; the chosen one's cards replace the weakest in the hero's deck. A stage with a gift adds it too.
 function openReward() {
@@ -4711,9 +4818,10 @@ function takePack(i) {
   careerSave(next, j);
   const box = $('#crReward .rw-box');
   const chips = (names) => names.map((n) => `<button type="button" class="chip" data-keycard="${esc(n)}">${esc(n)}</button>`).join('');
+  const camp = CAR.campDue(next);
   box.innerHTML = `<h2>Added to ${esc(J.hero)}’s deck</h2><div class="rw-done"><p class="rw-sub">New cards in, and the weakest cards out to make room. Tap one to read it.</p><h3 class="rw-h">In</h3><div class="rw-chips">${chips(pack.cards.concat(gifts))}</div><h3 class="rw-h">Out</h3><div class="rw-chips">${r.out.length ? chips(r.out) : '<span class="faint">Nothing</span>'}</div></div>`
-    + `<div class="cr-acts"><button type="button" class="pill pill-solid" data-rw="fight">${icon('swords')}On to stage ${next.stage + 1}</button><button type="button" class="link-btn" data-rw="close">Back to the journey</button></div>`;
-  box.querySelector('[data-rw="fight"]').focus();
+    + `<div class="cr-acts">${camp ? `<button type="button" class="pill pill-solid" data-rw="camp">${icon('camp')}Make camp in ${esc(camp.name)}</button>` : `<button type="button" class="pill pill-solid" data-rw="fight">${icon('swords')}On to stage ${next.stage + 1}</button>`}<button type="button" class="link-btn" data-rw="close">Back to the journey</button></div>`;
+  box.querySelector('.cr-acts .pill-solid').focus();
   renderCareer();
 }
 
@@ -4815,6 +4923,8 @@ function wire() {
   $('#careerBody').addEventListener('click', (e) => {
     const kc = e.target.closest('[data-keycard]');
     if (kc) { inspect(kc); return; }
+    const rl = e.target.closest('[data-rule]');
+    if (rl) { const r = RULE(rl.dataset.rule); if (r) nudge(`${r.name}: ${r.text}`); return; }
     const pj = e.target.closest('[data-cj]');
     if (pj) { if (pj.dataset.cj !== crJ()) { crPick(pj.dataset.cj); renderCareer(); const t = $(`#careerBody [data-cj="${pj.dataset.cj}"]`); if (t) t.focus(); } return; }
     const b = e.target.closest('[data-cr]');
@@ -4826,6 +4936,7 @@ function wire() {
     else if (act === 'fight') careerStartFight(false);
     else if (act === 'resume') careerStartFight(true);
     else if (act === 'reward') openReward();
+    else if (act === 'camp') openCamp();
     else if (act === 'deck') { careerMe(j); openDeckView(crDeckKey(j, 'me'), b, 'career'); }
     else if (act === 'foe') { careerFoe(run.stage, j); openDeckView(crDeckKey(j, run.stage), b, 'career'); }
   });
@@ -4836,8 +4947,11 @@ function wire() {
     if (kc) { inspect(kc); return; }
     const tk = e.target.closest('[data-take]');
     if (tk) { takePack(+tk.dataset.take); return; }
+    const bl = e.target.closest('[data-bless]');
+    if (bl) { takeBless(bl.dataset.bless); return; }
     const b = e.target.closest('[data-rw]');
     if (!b) return;
+    if (b.dataset.rw === 'camp') { openCamp(); return; }
     closeReward();
     if (b.dataset.rw === 'fight') careerStartFight(false);
   });
@@ -5102,7 +5216,7 @@ function wire() {
     if (HOLD.swallow && Date.now() - HOLD.swallow < 1500) { HOLD.swallow = 0; e.stopPropagation(); e.preventDefault(); }
   }, true);
   document.addEventListener('click', (e) => {
-    const rc = e.target.closest('.ringc, .monc');
+    const rc = e.target.closest('.ringc, .monc, .rulec');
     if (rc) { nudge(rc.title); return; }
     const pb = e.target.closest('#insp [data-page]');
     if (pb) { pageInspector(+pb.dataset.page, null, true); return; }

@@ -808,6 +808,8 @@ function createGame({ decks, seed, first = null, record = true, human = null, an
     G.players.push(P);
   });
   if (setup) G.players.forEach((P, i) => { const su = setup.players && setup.players[i], O = G.players[1 - i]; if (su && su.cmdDmg && O.cmd) P.cmdDmg[O.cmd.id] = su.cmdDmg; });
+  // Fight rules come with the deck (after every card has its id, so a game without them is numbered as it always was)
+  if (!setup) decks.forEach((d, i) => { for (const id of d.rules || []) addRule(G, G.players[i], id); });
   G.active = setup ? setup.active || 0 : first != null ? first : rng.int(2);
   G.first = G.active;
   if (setup) G.turn = (setup.turn || 1) - 1;
@@ -938,6 +940,30 @@ function addEmblem(G, P, name, trig) {
   (P.emblems = P.emblems || []).push(em);
   emit(G, 'info', `${P.name} gets an emblem: ${name}.`, { who: P.i });
   return em;
+}
+/* Fight rules: an emblem a player starts the game with (a career villain's twist, a blessing from a camp on the road).
+   A deck lists them by id in deck.rules; rules.js defines them: { name, text, trig, statics, start(G, P, em),
+   tax(G, em, P, card) -> extra generic mana for P's spell, oppCreaturesTapped }. Statics work as they do on permanents. */
+const RULES = {};
+function registerRules(map) { Object.assign(RULES, map); }
+function addRule(G, P, id) {
+  const R = RULES[id];
+  if (!R) return null;
+  const def = { id: `rule-${id}`, name: R.name, text: R.text, rule: id, types: [], sub: [], supertypes: [], kw: [], colors: [], trig: R.trig || [], statics: R.statics || [],
+    etb: [], dies: [], acts: [], mv: 0, value: 0, start: R.start || null, tax: R.tax || null, oppCreaturesTapped: !!R.oppCreaturesTapped };
+  const em = { id: -(G.nextId++), def, owner: P.i, ctrl: P.i, mem: {}, tkw: [], cnt: 0, tp: 0, tt: 0, ctr: {}, tf: {}, emblem: true, rule: id };
+  (P.emblems = P.emblems || []).push(em);
+  return em;
+}
+const rulesOf = (P) => (P.emblems || []).filter((em) => em.rule);
+// Shelob's webs and the like: an opponent's rule that makes P's creatures enter tapped
+const rulesTapFor = (G, P) => (other(G, P).emblems || []).some((em) => em.def.oppCreaturesTapped);
+// The fight rules as the game begins: each one is announced, and those that do something at the start do it now
+function startRules(G) {
+  for (const P of [G.players[G.first], G.players[1 - G.first]]) for (const em of rulesOf(P)) {
+    emit(G, 'info', `${em.def.name}: ${em.def.text}`, { who: P.i, rule: em.rule });
+    if (em.def.start && !G.over) { em.def.start(G, P, em); sba(G); }
+  }
 }
 // Turn a double-faced permanent over
 function transform(G, c, quiet) {
@@ -1749,6 +1775,19 @@ function matches(G, c, f, P, src) {
 }
 const countMine = (G, P, f, src) => P.bf.filter((c) => matches(G, c, f, P, src)).length;
 
+// One static ability (from src) applied to one permanent
+function applyStatic(G, st, src, c) {
+  c.sp += st.pFn ? st.pFn(G, src, c) : st.p || 0;
+  c.st += st.tFn ? st.tFn(G, src, c) : st.t || 0;
+  for (const k of st.kw || []) if (!c.skw.includes(k)) c.skw.push(k);
+  if (st.flags) Object.assign(c.sfl, st.flags);
+  if (st.sub) c.subX = st.sub.slice();
+  if (st.addSub) { const b = c.subX || c.def.sub; c.subX = b.concat(st.addSub.filter((x) => !b.includes(x))); }
+  if (st.legendary) c.leg = true;
+  if (st.baseFn) { const v = st.baseFn(G, src, c); c.sbase = { p: v, t: v }; }
+  if (st.base) c.sbase = { p: st.base[0], t: st.base[1] }; // Lignify: base power and toughness 0/4
+  if (st.ward) c.wardX = Math.max(c.wardX, st.ward);
+}
 // Continuous effects, recomputed whenever the board changes (G.dirty). Base power can come from the card
 // (Old Man Willow), a timed effect (c.base) or the card itself; counters, statics and until-end-of-turn pumps add up.
 function layers(G) {
@@ -1765,24 +1804,18 @@ function layers(G) {
     const P = G.players[src.ctrl];
     for (const st of src.def.statics || []) {
       if (st.cond && !st.cond(G, src, P)) continue;
-      const apply = (c) => {
-        c.sp += st.pFn ? st.pFn(G, src, c) : st.p || 0;
-        c.st += st.tFn ? st.tFn(G, src, c) : st.t || 0;
-        for (const k of st.kw || []) if (!c.skw.includes(k)) c.skw.push(k);
-        if (st.flags) Object.assign(c.sfl, st.flags);
-        if (st.sub) c.subX = st.sub.slice();
-        if (st.addSub) { const b = c.subX || c.def.sub; c.subX = b.concat(st.addSub.filter((x) => !b.includes(x))); }
-        if (st.legendary) c.leg = true;
-        if (st.baseFn) { const v = st.baseFn(G, src, c); c.sbase = { p: v, t: v }; }
-        if (st.base) c.sbase = { p: st.base[0], t: st.base[1] }; // Lignify: base power and toughness 0/4
-        if (st.ward) c.wardX = Math.max(c.wardX, st.ward);
-      };
+      const apply = (c) => applyStatic(G, st, src, c);
       if (st.who === 'self') { if (!st.f || matches(G, src, st.f, P, null)) apply(src); }
       else if (st.who === 'equipped' || st.who === 'enchanted') {
         const host = src.att != null ? perms.find((x) => x.id === src.att) : null;
         if (host && (!st.f || matches(G, host, st.f, P, src))) apply(host);
       } else if (st.who === 'all') { for (const c of perms) if (matches(G, c, st.f || {}, P, src)) apply(c); }
     }
+  }
+  // Fight rules (rules.js): an emblem's static works like a permanent's, on everything its filter matches
+  for (const P of G.players) for (const em of P.emblems || []) for (const st of em.def.statics || []) {
+    if (st.cond && !st.cond(G, em, P)) continue;
+    for (const c of perms) if (matches(G, c, st.f || {}, P, em)) applyStatic(G, st, em, c);
   }
   // A card's static ability that works from its owner's graveyard (Anger: creatures you control have haste)
   for (const P of G.players) for (const g of P.gy) for (const st of g.def.gyStatics || []) {
@@ -1915,10 +1948,17 @@ function planPayment(sources, cost, purpose) {
   const able = (pip) => avail.filter((a) => can(a, pip)).length;
   pips.sort((a, b) => able(a) - able(b));
   let conv = 0;
+  // Sources that are alike (a pile of Treasures, several basic lands of one type) are interchangeable: if one of them
+  // can't lead to a payment from here, none can, so only the first is tried. The plan found is the same as without this.
+  const alike = (a) => `${a.s.colors.join('')}|${a.s.amount}|${a.left}|${srcRank(a.s)}|${a.s.conv || 0}|${a.s.free ? `${a.s.free.colors.join('')}${a.s.free.amount}` : ''}`;
   const assign = (i) => {
     if (i === pips.length) return true;
     const cands = avail.filter((a) => a.left > 0 && can(a, pips[i])).sort((x, y) => srcRank(x.s) - srcRank(y.s) || x.s.colors.length - y.s.colors.length);
+    const tried = new Set();
     for (const a of cands) {
+      const sig = alike(a);
+      if (tried.has(sig)) continue;
+      tried.add(sig);
       const first = a.left === a.s.amount;
       if (viaFree(a, pips[i])) { const was = a.left; a.left = 0; if (assign(i + 1)) return true; a.left = was; continue; }
       const colored = pips[i][0] !== 'C';
@@ -2308,11 +2348,13 @@ function makeTokens(G, P, spec, n, opts = {}) {
   if (!spec.art && n > 0) { const dv = P.bf.find((x) => x.def.tokenAs); if (dv && spec !== dv.def.tokenAs) spec = dv.def.tokenAs; }
   const def = spec.id && G.defs[spec.id] && !spec.p && spec.p !== 0 ? G.defs[spec.id] : tokenDef(G, spec);
   const made = [];
+  // A fight rule that makes this player's creatures enter tapped (Shelob's webs) holds for creature tokens too
+  const webbed = def.types.includes('Creature') && rulesTapFor(G, P);
   for (let k = 0; k < n; k++) {
     const t = newCard(G, def, P.i);
     t.token = true;
     t.inTurn = G.turn;
-    if (opts.tapped) t.tapped = true;
+    if (opts.tapped || webbed) t.tapped = true;
     if (opts.copyOf) t.copyOf = opts.copyOf;
     P.bf.push(t);
     noteEnter(G, P, t);
@@ -3165,6 +3207,8 @@ function castCost(P, card, targets, x, mode) {
   if (c.x) { if (d.xColor) c[d.xColor] = (c[d.xColor] || 0) + c.x * (x || 0); else c.g += c.x * (x || 0); }
   delete c.x;
   if (d.costMod && P.g) c.g = Math.max(0, c.g - d.costMod(P.g, P, card, targets || []));
+  // Fight rules that raise costs (Bree prices: the first spell you cast each turn costs {1} more); increases before reductions
+  if (P.g) for (const Q of P.g.players) for (const em of Q.emblems || []) if (em.def.tax) c.g += em.def.tax(P.g, em, P, card) || 0;
   // Cost reductions from permanents (The Wind Crystal: white spells you cast cost {1} less)
   if (P.g) for (const src of P.bf) if (src.def.spellDiscount) c.g = Math.max(0, c.g - (src.def.spellDiscount(P.g, P, card, src) || 0));
   if (P.g && P.turnDiscounts) for (const td of P.turnDiscounts) if (td.turn === P.g.turn) c.g = Math.max(0, c.g - (td.f(card.def) || 0)); // Armor Wars
@@ -3686,7 +3730,7 @@ function enterBattlefield(G, P, card, etbTargets, opts = {}) {
   card.g = G;
   if (card.def.enterAs && !opts.face) card.def.enterAs(G, P, card, opts);
   card.tapped = (!!card.def.etbTapped || !!opts.tapped) && !(isLand(card) && P.bf.some((x) => x.def.landsUntapped));
-  if (!card.tapped && card.def.types.includes('Creature') && other(G, P).bf.some((x) => x.def.oppCreaturesTapped)) card.tapped = true;
+  if (!card.tapped && card.def.types.includes('Creature') && (other(G, P).bf.some((x) => x.def.oppCreaturesTapped) || rulesTapFor(G, P))) card.tapped = true;
   P.bf.push(card);
   noteEnter(G, P, card);
   if (card.def.etbCtr) for (const [k, n] of Object.entries(card.def.etbCtr(G, P, card, opts))) { if (n > 0) { if (k === '+1/+1') card.cnt += n; else card.ctr[k] = n; } }
@@ -5858,6 +5902,7 @@ function playGame(G) {
     emit(G, 'start', `${G.players[0].name} vs ${G.players[1].name}. ${G.players[G.first].name} goes first.`, { who: G.first });
     beginOnBattlefield(G);
     for (const P of G.players) if (P.mulligans) emit(G, 'mulligan', G.format === 'commander' ? `${P.name} mulligans${P.mulligans === 1 ? ' for free' : ''} and keeps ${7 - P.bottomed}.` : `${P.name} mulligans to ${7 - P.mulligans}.`, { who: P.i });
+    if (G.players.some((P) => rulesOf(P).length)) startRules(G);
   }
   while (!G.over && G.turn < MAX_TURNS) takeTurn(G);
   if (!G.over) endGame(G, 'turns');
@@ -5874,7 +5919,8 @@ function replayOf(G) {
   return {
     seed: G.seed, first: G.first, winner: G.winner, reason: G.reason, altWhy: G.altWhy, turns: G.turn, format: G.format,
     players: G.players.map((P) => ({ name: P.name, persona: P.persona, colors: P.colors, life: P.life, stats: P.stats, mulligans: P.mulligans, kept: 7 - P.bottomed,
-      cmd: P.cmd ? { id: P.cmd.id, d: P.cmd.def.id } : null, cmdDmg: Object.values(P.cmdDmg).reduce((s, n) => Math.max(s, n), 0) })),
+      cmd: P.cmd ? { id: P.cmd.id, d: P.cmd.def.id } : null, cmdDmg: Object.values(P.cmdDmg).reduce((s, n) => Math.max(s, n), 0),
+      ...(rulesOf(P).length ? { rules: rulesOf(P).map((em) => ({ id: em.rule, name: em.def.name, text: em.def.text })) } : null) })),
     defs: used, frames: G.frames,
   };
 }
@@ -6122,7 +6168,7 @@ return {
   CMD, CMDR_ARCH, CMD_BANNED, colorIdentity, canCommand, commanderArchetype, buildCommanderDeck,
   _internal: { cv, fight, kills, canBlock, planPayment, manaSources, evalEffect, chooseTargets, aiAttackers, aiBlocks, sba, snap, newCard, castSpell, resolveEffects, combat, takeTurn, enterBattlefield, forecast, protectedFrom, targetOk, pow, tou, applyAction, returnControl, damageCreature, planDamage,
     cloneGame, combatWith, combatBlocked, aiAfterCombat, endOfTurn, openingHand, beginOnBattlefield },
-  registerScripts, SCRIPTS,
+  registerScripts, SCRIPTS, registerRules, RULES, addRule,
   lib: { basePow, baseTou, manaCount, fx, tempt, amass, makeTokens, FOOD, TREASURE, ORC_ARMY, tokenDef, addCounters, removeCounters, matches, countMine, isCreature, isLand, isArtifact, isEnchantment,
     isLegendary, pow, tou, has, hasSub, orcish, subOf, ctrCount, isEquipped, equipmentOn, attachedTo, attach, ringBearer, other, emit, fire, dirty, dealDamage, damageCreature,
     damagePlayer, gainLife, drawCards, discardChoice, scryChoice, mill, searchLibrary, sacrifice, sacrificeChoice, destroyPermanent, exilePermanent, bounceCard, gainControl,
