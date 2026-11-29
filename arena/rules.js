@@ -1,5 +1,5 @@
-/* Fight rules: the twist each villain on Frodo's road brings to the fight, and the blessings Frodo can take at the camps
-   between fights. Each rule is an emblem its player starts the game with (the engine's registerRules and deck.rules):
+/* Fight rules: the twist each villain on Frodo's and Cloud's roads brings to the fight, and the blessings the hero can
+   take at the camps between fights. Each rule is an emblem its player starts the game with (the engine's registerRules and deck.rules):
    it's announced as the game begins and then works like any triggered or static ability. The text is what the page
    shows, so it says exactly what the code does. Villain rules belong to the villain ("you" is the hero); blessings
    belong to the hero. */
@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function (A) {
 'use strict';
 const L = A.lib;
-const { isCreature, pow, tou, emit, dirty, makeTokens, tempt, amass, damageCreature, drawCards, scryChoice, noteLoss } = L;
+const { isCreature, pow, tou, emit, dirty, makeTokens, tempt, amass, damageCreature, drawCards, scryChoice, noteLoss, gainLife, addCounters, hasSub } = L;
 const { T } = L.mshKit;
 const R = {};
 
@@ -162,6 +162,120 @@ R.staves = {
   name: 'Faramir’s staves', short: 'Staves', blessing: true,
   text: 'Your Halflings get +1/+1.',
   statics: [{ who: 'all', f: { side: 'you', sub: 'Halfling' }, p: 1, t: 1 }],
+};
+
+/* ============================================================ Cloud's road: one rule per villain */
+
+// 1. Sector 7 slums: Reno traps whatever comes at the Turks first
+R.pyramid = {
+  name: 'Reno’s pyramid', short: 'Pyramid',
+  text: 'Each turn, the first creature other than a token to enter the battlefield under your control enters tapped, caught in Reno’s pyramid.',
+  oppCreaturesTapped: (G, em, P, card) => { if (!card || em.mem.turn === G.turn) return false; em.mem.turn = G.turn; return true; },
+};
+// 2. Shinra Tower: the president has the company's money behind him
+R.payroll = {
+  name: 'Shinra’s payroll', short: 'Payroll',
+  text: 'At the start of each of Rufus’s turns, he gains 2 life.',
+  trig: [atMyUpkeep((G, X) => { gainLife(G, X.P, 2); emit(G, 'life', `${X.P.name} gains 2 life (Shinra’s payroll).`, { who: X.P.i, target: `p${X.P.i}`, amount: 2 }); }, 'Shinra’s payroll')],
+};
+// 3. The Big Bridge: the sight of your blades makes Gilgamesh fight harder
+R.collector = {
+  name: 'The sword collector', short: 'Collector',
+  text: 'Gilgamesh’s creatures get +1/+0 for each Equipment you control, up to +2.',
+  statics: [{ who: 'all', f: { side: 'you' }, pFn: (G, src) => Math.min(2, foeOf(G, src).bf.filter((c) => hasSub(c, 'Equipment')).length) }],
+};
+// 4. Pandaemonium: the Emperor conscripts more soldiers whenever he's outnumbered
+const SOLDIER = { id: 'rule-palamecian-soldier-2-2', name: 'Palamecian Soldier', p: 2, t: 2, colors: ['B'], sub: ['Human', 'Soldier'], kw: [] };
+R.conscripts = {
+  name: 'Imperial conscription', short: 'Conscription',
+  text: 'At the start of each of the Emperor’s turns, if you control more creatures than he does, he creates a 2/2 black Soldier.',
+  trig: [atMyUpkeep((G, X) => {
+    if (X.O.bf.filter(isCreature).length <= X.P.bf.filter(isCreature).length) return;
+    const t = makeTokens(G, X.P, SOLDIER, 1); emit(G, 'token', `The Emperor conscripts a Palamecian Soldier.`, { who: X.P.i, cards: t.map((c) => c.id) });
+  }, 'Imperial conscription')],
+};
+// 5. The edge of time: time compression lets Ultimecia's creatures act at once
+R.compression = {
+  name: 'Time compression', short: 'Compression',
+  text: 'Ultimecia’s creatures have haste.',
+  statics: [{ who: 'all', f: { side: 'you' }, kw: ['haste'] }],
+};
+// 6. Memoria: pushed to the edge, Kuja goes into Trance
+R.trance = {
+  name: 'Trance', short: 'Trance',
+  text: 'While Kuja has 20 or less life, his creatures get +1/+1.',
+  statics: [{ who: 'all', f: { side: 'you' }, cond: (G, em, P) => P.life <= 20, p: 1, t: 1 }],
+};
+// 7. The Calm Lands: Sin rebuilds itself from what it destroys
+R.rebuild = {
+  name: 'Sin rebuilds', short: 'Rebuild',
+  text: 'Whenever a creature you control dies, Sin gains 2 life.',
+  trig: [T('die', { opp: true, label: 'Sin rebuilds', run: (G, X) => { gainLife(G, X.P, 2); emit(G, 'life', `${X.P.name} gains 2 life (Sin rebuilds).`, { who: X.P.i, target: `p${X.P.i}`, amount: 2 }); } })],
+};
+// 8. The World of Ruin: Kefka poisoned the river
+R.poison = {
+  name: 'The poisoned river', short: 'Poison',
+  text: 'You can’t gain life, and at the start of each of your turns you lose 1 life.',
+  oppNoGain: true,
+  trig: [atTheirUpkeep((G, X) => { loseLife(G, X.O, 1); }, 'The poisoned river')],
+};
+// 9. The Northern Crater: Jenova's cells grow in her creatures
+R.cells = {
+  name: 'Jenova’s cells', short: 'Cells',
+  text: 'At the start of each of Jenova’s turns, her strongest creature gets a +1/+1 counter.',
+  trig: [atMyUpkeep((G, X) => {
+    const c = X.P.bf.filter(isCreature).sort((a, b) => pow(b) - pow(a) || tou(b) - tou(a))[0];
+    if (c) addCounters(G, c, 1);
+  }, 'Jenova’s cells')],
+};
+// 10. The Lifestream: every fourth turn, Supernova
+const NOVA = 4;
+R.supernova = {
+  name: 'Supernova', short: 'Supernova', every: NOVA,
+  text: 'At the start of every fourth turn of Sephiroth’s, Supernova: you lose half your life, rounded down.',
+  trig: [atMyUpkeep((G, X) => {
+    if (turnOf(G, X.P) % R.supernova.every) return;
+    const n = Math.floor(X.O.life / 2);
+    emit(G, 'info', 'Sephiroth casts Supernova.', { who: X.P.i });
+    if (n > 0) loseLife(G, X.O, n);
+  }, 'Supernova')],
+};
+
+/* ============================================================ Blessings from Cloud's camps */
+
+// Cosmo Canyon
+R.cure = {
+  name: 'Cure materia', short: 'Cure', blessing: true,
+  text: 'At the start of each of your turns, you gain 1 life.',
+  trig: [atMyUpkeep((G, X) => { gainLife(G, X.P, 1); emit(G, 'life', `${X.P.name} gains 1 life (Cure).`, { who: X.P.i, target: `p${X.P.i}`, amount: 1 }); }, 'Cure materia')],
+};
+R.limit = {
+  name: 'Limit Break', short: 'Limit Break', blessing: true,
+  text: 'Your commander gets +2/+0.',
+  statics: [{ who: 'all', f: { side: 'you', fn: (G, c) => !!c.cmdr }, p: 2 }],
+};
+// The Gold Saucer
+const CHOCOBO = { id: 'rule-chocobo-2-2', name: 'Chocobo', p: 2, t: 2, colors: ['G'], sub: ['Bird'], kw: [] };
+R.chocobo = {
+  name: 'A chocobo of your own', short: 'Chocobo', blessing: true,
+  text: 'You start every fight with a 2/2 green Bird creature token named Chocobo.',
+  start: (G, P) => { const t = makeTokens(G, P, CHOCOBO, 1); emit(G, 'token', `A Chocobo joins ${P.name}.`, { who: P.i, cards: t.map((c) => c.id) }); },
+};
+R.lucky = {
+  name: 'Lucky sevens', short: 'Lucky', blessing: true,
+  text: 'You start every fight with an extra card in hand.',
+  start: (G, P) => { drawCards(G, P, 1); emit(G, 'draw', `${P.name} draws an extra card (lucky sevens).`, { who: P.i }); },
+};
+// Mideel
+R.lifestream = {
+  name: 'The Lifestream', short: 'Lifestream', blessing: true,
+  text: 'Your creatures get +0/+1.',
+  statics: [{ who: 'all', f: { side: 'you' }, t: 1 }],
+};
+R.materia = {
+  name: 'Mastered materia', short: 'Materia', blessing: true,
+  text: 'Your creatures get +1/+0.',
+  statics: [{ who: 'all', f: { side: 'you' }, p: 1 }],
 };
 
 return R;

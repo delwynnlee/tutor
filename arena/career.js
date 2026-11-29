@@ -3,7 +3,7 @@
    The hero starts with a plain deck and their keepsake (the Buster Sword, the One Ring); each win earns a pack of new
    cards from their world that replace their weakest ones, and on Frodo's road friends give him gifts as well. The
    villains get tougher as they go: better cards, the hard AI (from the third stage for Cloud, the fourth for Frodo), and more life.
-   On Frodo's road each villain also changes one rule of the fight (stage.rule), and three camps between fights each offer
+   On both roads each villain also changes one rule of the fight (stage.rule), and three camps between fights each offer
    a choice of two blessings that last the rest of the journey (journey.camps); both are fight rules defined in rules.js.
    Data and rules only: functions take the engine (A) and the compiled card pool, so the page and Node tests share them. */
 (function (root, factory) {
@@ -13,25 +13,25 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   // q: how good their cards are (the share of the cards in their colours they may use, weakest first)
   const CLOUD_STAGES = [
-    { id: 'turks', cmd: 'Reno and Rude', title: 'The Turks', deck: 'The Turks', where: 'Sector 7 slums', ai: 'normal', q: 0.3, life: 24, arch: 'aggro',
+    { id: 'turks', rule: 'pyramid', cmd: 'Reno and Rude', title: 'The Turks', deck: 'The Turks', where: 'Sector 7 slums', ai: 'normal', q: 0.3, life: 24, arch: 'aggro',
       text: 'Shinra’s enforcers corner you in the slums. They are paid to bring you in, and they mean to earn it.' },
-    { id: 'shinra', cmd: 'Rufus Shinra', title: 'The President', deck: 'Shinra Electric', where: 'Shinra Tower', ai: 'normal', q: 0.36, life: 28, arch: 'midrange',
+    { id: 'shinra', rule: 'payroll', cmd: 'Rufus Shinra', title: 'The President', deck: 'Shinra Electric', where: 'Shinra Tower', ai: 'normal', q: 0.36, life: 28, arch: 'midrange',
       text: 'Midgar’s new president rules by fear, with a loyal hound at his side. He wants the Promised Land, and you out of his way.' },
-    { id: 'gilgamesh', cmd: 'Gilgamesh, Master-at-Arms', title: 'The Sword Collector', deck: 'Gilgamesh’s Armory', where: 'The Big Bridge', ai: 'hard', q: 0.42, life: 32, arch: 'aggro',
+    { id: 'gilgamesh', rule: 'collector', cmd: 'Gilgamesh, Master-at-Arms', title: 'The Sword Collector', deck: 'Gilgamesh’s Armory', where: 'The Big Bridge', ai: 'hard', q: 0.42, life: 32, arch: 'aggro',
       text: 'A swordsman tumbles out of a rift between worlds, eyes fixed on your blade. He collects legendary weapons. Yours is next.' },
-    { id: 'emperor', cmd: 'The Emperor of Palamecia', title: 'The Emperor', deck: 'Palamecian Legion', where: 'Pandaemonium', ai: 'hard', q: 0.47, life: 36, arch: 'control',
+    { id: 'emperor', rule: 'conscripts', cmd: 'The Emperor of Palamecia', title: 'The Emperor', deck: 'Palamecian Legion', where: 'Pandaemonium', ai: 'hard', q: 0.47, life: 36, arch: 'control',
       text: 'A tyrant from another world has raised a hellish army in the wastes. Break his legions before they reach the cities.' },
-    { id: 'ultimecia', cmd: 'Ultimecia, Time Sorceress', title: 'The Sorceress', deck: 'Ultimecia’s Castle', where: 'The edge of time', ai: 'hard', q: 0.52, life: 40, arch: 'control',
+    { id: 'ultimecia', rule: 'compression', cmd: 'Ultimecia, Time Sorceress', title: 'The Sorceress', deck: 'Ultimecia’s Castle', where: 'The edge of time', ai: 'hard', q: 0.52, life: 40, arch: 'control',
       text: 'Time is folding in on itself. The sorceress means to crush every moment into her own. Hold on to yours.' },
-    { id: 'kuja', cmd: 'Kuja, Genome Sorcerer', title: 'The Angel of Death', deck: 'Kuja’s Theater', where: 'Memoria', ai: 'hard', q: 0.56, life: 40, arch: 'midrange',
+    { id: 'kuja', rule: 'trance', cmd: 'Kuja, Genome Sorcerer', title: 'The Angel of Death', deck: 'Kuja’s Theater', where: 'Memoria', ai: 'hard', q: 0.56, life: 40, arch: 'midrange',
       text: 'Kuja plays the villain like a starring role and wants a grand finale. Steal the show before his last act.' },
-    { id: 'sin', cmd: 'Sin, Spira’s Punishment', title: 'The Punishment', deck: 'Spira’s Punishment', where: 'The Calm Lands', ai: 'hard', q: 0.6, life: 40, arch: 'midrange',
+    { id: 'sin', rule: 'rebuild', cmd: 'Sin, Spira’s Punishment', title: 'The Punishment', deck: 'Spira’s Punishment', where: 'The Calm Lands', ai: 'hard', q: 0.6, life: 40, arch: 'midrange',
       text: 'A colossal beast rises from the sea and rebuilds itself from everything it has destroyed. It never stays down for long.' },
-    { id: 'kefka', cmd: 'Kefka, Court Mage', title: 'The Mad Mage', deck: 'Kefka’s Tower', where: 'The World of Ruin', ai: 'hard', q: 0.58, life: 32, arch: 'control',
+    { id: 'kefka', rule: 'poison', cmd: 'Kefka, Court Mage', title: 'The Mad Mage', deck: 'Kefka’s Tower', where: 'The World of Ruin', ai: 'hard', q: 0.58, life: 32, arch: 'control',
       text: 'Kefka has poisoned rivers and toppled kingdoms for his own amusement. He is laughing. Make him stop.' },
-    { id: 'jenova', cmd: 'Jenova, Ancient Calamity', title: 'The Calamity', deck: 'Reunion', where: 'The Northern Crater', ai: 'hard', q: 0.68, life: 40, arch: 'midrange',
+    { id: 'jenova', rule: 'cells', cmd: 'Jenova, Ancient Calamity', title: 'The Calamity', deck: 'Reunion', where: 'The Northern Crater', ai: 'hard', q: 0.68, life: 40, arch: 'midrange',
       text: 'The calamity from the skies stirs beneath the ice, twisting everything it touches and calling her son home.' },
-    { id: 'sephiroth', cmd: 'Sephiroth, Fabled SOLDIER', title: 'The One-Winged Angel', deck: 'The One-Winged Angel', where: 'The Lifestream', ai: 'hard', q: 0.8, life: 50, arch: 'midrange', boss: true,
+    { id: 'sephiroth', rule: 'supernova', cmd: 'Sephiroth, Fabled SOLDIER', title: 'The One-Winged Angel', deck: 'The One-Winged Angel', where: 'The Lifestream', ai: 'hard', q: 0.8, life: 44, lifeWas: 50, arch: 'midrange', boss: true,
       include: ['Sephiroth’s Intervention'],
       text: 'The legend of SOLDIER waits where the Planet’s memories flow. He has seen how this ends. Prove him wrong.' },
   ];
@@ -74,11 +74,19 @@
       id: 'cloud', set: 'FIN', hero: 'Cloud', his: 'his', title: 'Cloud’s Journey', world: 'Final Fantasy',
       start: 'Cloud, Midgar Mercenary', sword: 'Buster Sword', deck: 'Cloud’s Party', seed: 9001, stages: CLOUD_STAGES,
       kinds: ['Weapons', 'Allies', 'Magic'],
-      intro: 'Ten Commander fights across the worlds of Final Fantasy, from the Midgar slums to Sephiroth. Cloud starts with a plain deck; every win earns a pack of new cards.',
+      intro: 'Ten Commander fights across the worlds of Final Fantasy, from the Midgar slums to Sephiroth. Cloud starts with a plain deck; every win earns a pack of new cards, each villain changes one rule of the fight, and three camps on the way offer blessings that last.',
       begin: ['Cloud begins with ', 'Cloud, Midgar Mercenary', ' as his commander, the Buster Sword and a deck of plain white cards. Losing costs nothing: you can fight a stage as often as it takes.'],
       road: 'The road to Sephiroth', beaten: 'Sephiroth is defeated',
       doneTitle: 'The Planet is safe', doneText: 'Sephiroth falls, and the Lifestream runs quiet again.',
       blurb: 'Cloud and the cards he has picked up on the way',
+      camps: [
+        { id: 'cosmo', after: 2, name: 'Cosmo Canyon', title: 'The Cosmo Candle', options: ['cure', 'limit'],
+          text: 'A village on the red cliffs, where the elders keep a fire burning that has never gone out. Rest by it, and listen to the Planet.' },
+        { id: 'saucer', after: 4, name: 'The Gold Saucer', title: 'A night off', options: ['chocobo', 'lucky'],
+          text: 'An amusement park in the sky, all lights and music. For one night nobody is chasing anybody. Try the races, or the slots.' },
+        { id: 'mideel', after: 6, name: 'Mideel', title: 'Out of the Lifestream', options: ['lifestream', 'materia'],
+          text: 'A quiet island village where the Lifestream wells up under the ground. You come back from it remembering who you are.' },
+      ],
     },
     frodo: {
       id: 'frodo', set: 'LTR', hero: 'Frodo', his: 'his', title: 'Frodo’s Journey', world: 'Middle-earth',

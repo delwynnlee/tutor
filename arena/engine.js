@@ -957,14 +957,15 @@ function addRule(G, P, id) {
   const R = RULES[id];
   if (!R) return null;
   const def = { id: `rule-${id}`, name: R.name, text: R.text, rule: id, types: [], sub: [], supertypes: [], kw: [], colors: [], trig: R.trig || [], statics: R.statics || [],
-    etb: [], dies: [], acts: [], mv: 0, value: 0, start: R.start || null, tax: R.tax || null, oppCreaturesTapped: !!R.oppCreaturesTapped };
+    etb: [], dies: [], acts: [], mv: 0, value: 0, start: R.start || null, tax: R.tax || null, oppCreaturesTapped: R.oppCreaturesTapped || false, oppNoGain: !!R.oppNoGain };
   const em = { id: -(G.nextId++), def, owner: P.i, ctrl: P.i, mem: {}, tkw: [], cnt: 0, tp: 0, tt: 0, ctr: {}, tf: {}, emblem: true, rule: id };
   (P.emblems = P.emblems || []).push(em);
   return em;
 }
 const rulesOf = (P) => (P.emblems || []).filter((em) => em.rule);
-// Shelob's webs and the like: an opponent's rule that makes P's creatures enter tapped
-const rulesTapFor = (G, P) => (other(G, P).emblems || []).some((em) => em.def.oppCreaturesTapped);
+// Shelob's webs and the like: an opponent's rule that makes P's creatures enter tapped (all of them, or those its
+// function picks: card is the creature entering, or null for a batch of tokens)
+const rulesTapFor = (G, P, card) => (other(G, P).emblems || []).some((em) => em.def.oppCreaturesTapped === true || (typeof em.def.oppCreaturesTapped === 'function' && em.def.oppCreaturesTapped(G, em, P, card || null)));
 // The fight rules as the game begins: each one is announced, and those that do something at the start do it now
 function startRules(G) {
   for (const P of [G.players[G.first], G.players[1 - G.first]]) for (const em of rulesOf(P)) {
@@ -1496,6 +1497,7 @@ function redirectDmg(G, rd, k) {
 function gainLife(G, P, n) {
   if (n <= 0) return;
   if (other(G, P).bf.some((c) => c.def.noOppGain)) return; // Gríma Wormtongue
+  if ((other(G, P).emblems || []).some((em) => em.def.oppNoGain)) return; // a fight rule (Kefka's poisoned river)
   for (const c of P.bf) if (c.def.gainPlus) n += c.def.gainPlus; // Bilbo, Birthday Celebrant: that much plus 1
   if (P.life <= 5 && P.bf.some((c) => c.def.doubleGain)) n *= 2; // Phial of Galadriel
   for (const c of P.bf) if (c.def.lifeDouble) n *= 2; // The Wind Crystal
@@ -3737,7 +3739,9 @@ function enterBattlefield(G, P, card, etbTargets, opts = {}) {
   card.g = G;
   if (card.def.enterAs && !opts.face) card.def.enterAs(G, P, card, opts);
   card.tapped = (!!card.def.etbTapped || !!opts.tapped) && !(isLand(card) && P.bf.some((x) => x.def.landsUntapped));
-  if (!card.tapped && card.def.types.includes('Creature') && (other(G, P).bf.some((x) => x.def.oppCreaturesTapped) || rulesTapFor(G, P))) card.tapped = true;
+  // A fight rule is asked even when the creature enters tapped anyway, so one that counts creatures (Reno's pyramid) counts this one
+  const ruled = card.def.types.includes('Creature') && rulesTapFor(G, P, card);
+  if (!card.tapped && card.def.types.includes('Creature') && (other(G, P).bf.some((x) => x.def.oppCreaturesTapped) || ruled)) card.tapped = true;
   P.bf.push(card);
   noteEnter(G, P, card);
   if (card.def.etbCtr) for (const [k, n] of Object.entries(card.def.etbCtr(G, P, card, opts))) { if (n > 0) { if (k === '+1/+1') card.cnt += n; else card.ctr[k] = n; } }
