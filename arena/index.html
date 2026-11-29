@@ -1448,6 +1448,19 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const store = {
   get(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } },
+  del(key) { try { localStorage.removeItem(key); } catch { /* private mode */ } },
+  // For what must not be lost (a career's progress): if storage is full, let go of what can be rebuilt (game logs, then the
+  // card-art cache, then the older half of the journal), one step at a time, until the write fits. False only if nothing helps.
+  keep(key, value) {
+    if (this.set(key, value)) return true;
+    for (const free of [() => this.del('arena.logs.v1'), () => this.del('arena.img.v1')]) { free(); if (this.set(key, value)) return true; }
+    for (let l = this.get('arena.journal.v1', []); Array.isArray(l) && l.length > 1;) {
+      l = l.slice(Math.ceil(l.length / 2));
+      this.set('arena.journal.v1', l);
+      if (this.set(key, value)) return true;
+    }
+    return false;
+  },
 };
 const ICON = {
   play: '<path class="fill" d="M8.2 5.6v12.8a.6.6 0 0 0 .9.5l10.2-6.4a.6.6 0 0 0 0-1L9.1 5.1a.6.6 0 0 0-.9.5z"/>',
@@ -3746,7 +3759,8 @@ function closeSpotlight(run) {
 function persistGame(r) {
   if (PL.keys) store.set('arena.play.v1', { v: PL.legacy ? 1 : 2, a: PL.keys[0], b: PL.keys[1], seed: PL.seed, answers: PL.answers, ai: PL.ai, memo: PL.ai === 'hard' ? PL.memo : undefined, turn: r.done ? W.replay.turns : r.req.turn, names: PL.decks.map((d) => d.name), at: Date.now(), done: r.done || undefined });
   if (PL.career != null) store.set(crKey(PL.cj || 'cloud', true), { k: PL.career, seed: PL.seed, answers: PL.answers, ai: PL.ai, memo: PL.ai === 'hard' ? PL.memo : undefined, turn: r.done ? W.replay.turns : r.req.turn, done: r.done || undefined, rules: PL.decks.map((d) => d.rules || []) });
-  if (r.done) { journalRecord(); if (PL.career != null) careerResult(r); }
+  // The career comes first: the journal and its log are nice to have, and must never stop a win from counting
+  if (r.done) { if (PL.career != null) careerResult(r); try { journalRecord(); } catch (e) { /* the journal can wait */ } }
 }
 function settle(r) {
   if (r.done) {
@@ -4710,7 +4724,11 @@ const crDeckKey = (j, k) => (j === 'cloud' ? `cr.${k}` : `cr.${j}.${k}`);
 const worldNames = (j) => CR.names[j] || (CR.names[j] = new Set(((window.ARENA_SETS && ARENA_SETS.sets.find((s) => s.code === CAR.journey(j).set)) || { cards: [] }).cards.map((x) => (Array.isArray(x) ? x[0] : x))));
 const plainNames = () => CR.plain || (CR.plain = new Set(((window.ARENA_SETS && ARENA_SETS.sets) || []).filter((s) => !['MSH', 'FIN', 'LTR'].includes(s.code)).flatMap((s) => s.cards.map((x) => (Array.isArray(x) ? x[0] : x)))));
 const careerRun = (j = crJ()) => (j in CR.runs ? CR.runs[j] : (CR.runs[j] = store.get(crKey(j), null)));
-function careerSave(run, j = crJ()) { CR.runs[j] = run; store.set(crKey(j), run); CR.decks.delete(`${j}.me`); }
+function careerSave(run, j = crJ()) {
+  CR.runs[j] = run; CR.decks.delete(`${j}.me`);
+  // Never lose a win quietly: a full browser makes room for it, and if it still can't be kept, the player is told
+  if (!store.keep(crKey(j), run)) toast('Couldn’t save your progress: this browser’s storage is full');
+}
 const careerGame = (j = crJ()) => store.get(crKey(j, true), null);
 // The hero's deck and the villains', kept like any other deck so the deck view can open them
 function careerMe(j = crJ()) {
