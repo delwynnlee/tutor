@@ -993,7 +993,7 @@ svg.i .fill { fill: currentColor; }
 }
 /* ---------- Career ---------- */
 /* The journeys side by side: the one on show pressed in the accent */
-.cr-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.cr-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .cr-pj { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 14px 8px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--btn); box-shadow: var(--sh-1); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
 .cr-pj:where(:not(:disabled)):hover { border-color: var(--line-strong); background: var(--btn-hover); }
 .cr-pj:active { transform: translateY(1px); }
@@ -1420,13 +1420,13 @@ svg.i .fill { fill: currentColor; }
 <script src="fic.js?v=2"></script>
 <script src="msc.js?v=1"></script>
 <script src="std.js?v=2"></script>
-<script src="rules.js?v=2"></script>
+<script src="rules.js?v=3"></script>
 <script src="decks.js?v=3"></script>
 <script src="commanders.js?v=3"></script>
 <script src="sets.js?v=4"></script>
 <script src="tutorial.js?v=4"></script>
 <script src="glossary.js?v=8"></script>
-<script src="career.js?v=4"></script>
+<script src="career.js?v=5"></script>
 <script src="finals.js?v=2"></script>
 <script src="journal.js?v=2"></script>
 <script>
@@ -3333,7 +3333,7 @@ function showBanner() {
     <table class="stats"><thead><tr><th></th><th>${playing ? 'You' : esc(r.players[0].name)}</th><th>${esc(r.players[1].name)}</th></tr></thead>
     <tbody>${row('Damage dealt', st('damage'))}${row('Creatures killed', st('kills'))}${row('Spells cast', st('cast'))}${row('Life gained', st('gained'))}${row('Life left', r.players.map((p) => p.life))}${r.format === 'commander' ? row('Commander damage taken', r.players.map((p) => p.cmdDmg || 0)) : ''}</tbody></table>
     <div class="acts">
-      ${crk != null ? (won === 0 ? (crk === CJ.stages.length - 1 ? `<button type="button" class="pill pill-solid" data-act="career">${icon('star')}Finish the journey</button>` : `<button type="button" class="pill pill-solid" data-act="crreward">${icon('sparkle')}Choose your reward</button><button type="button" class="pill" data-act="career">Back to the journey</button>`)
+      ${crk != null ? (won === 0 ? (crk === CJ.stages.length - 1 ? `<button type="button" class="pill pill-solid" data-act="career">${icon('star')}Finish the journey</button>` : `<button type="button" class="pill pill-solid" data-act="crreward">${icon('sparkle')}${CJ.fixed ? 'On with the journey' : 'Choose your reward'}</button><button type="button" class="pill" data-act="career">Back to the journey</button>`)
         : `<button type="button" class="pill pill-solid" data-act="crretry">${icon('swords')}Try again</button><button type="button" class="pill" data-act="career">Back to the journey</button>`)
       : TU.on ? `<button type="button" class="pill pill-solid" data-act="relesson">${icon('first')}${TU.lesson.practice ? 'Play again' : 'Replay the lesson'}</button>
       <button type="button" class="pill" data-act="lessons">All lessons</button>` : playing ? `<button type="button" class="pill pill-solid" data-act="playagain">${icon('swords')}Play again</button>
@@ -3825,7 +3825,7 @@ function renderPlaybar() {
   let title = '', hint = '', btns = '';
   if (ui === 'busy') { const k = PB.title.querySelector('.pb-kicker'); title = (k ? PB.title.textContent.slice(k.textContent.length) : PB.title.textContent) || 'The AI is thinking'; btns = ghost('skip', 'Skip ahead'); }
   else if (ui === 'over') { const won = W.replay.winner; title = won === 0 ? 'You win' : won == null ? 'A draw' : `${opp} wins`; btns = TU.on ? ghost('lessons', 'All lessons') + solid('relesson', TU.lesson.practice ? 'Play again' : 'Replay the lesson')
-      : PL.career != null ? (won === 0 ? solid('crjourney', PL.career === CAR.journey(PL.cj || 'cloud').stages.length - 1 ? 'Finish the journey' : 'Choose your reward') : solid('crretry', 'Try again')) : solid('again', 'Play again'); }
+      : PL.career != null ? (won === 0 ? solid('crjourney', PL.career === CAR.journey(PL.cj || 'cloud').stages.length - 1 ? 'Finish the journey' : CAR.journey(PL.cj || 'cloud').fixed ? 'On with the journey' : 'Choose your reward') : solid('crretry', 'Try again')) : solid('again', 'Play again'); }
   else if (ui === 'sheet') { title = PL.choice ? PL.choice.title : ''; btns = solid('showsheet', 'Choose'); }
   else if (ui === 'act') {
     const w = r.when;
@@ -4708,14 +4708,14 @@ function openJournal(push = true) {
 }
 
 /* ============================================================
-   Career: Cloud's journey to Sephiroth, Frodo's to Mount Doom
+   Career: Cloud's journey to Sephiroth, Frodo's to Mount Doom, Captain America's to Thanos
    ============================================================ */
 const CAR = window.ARENA_CAREER;
 const CR = { j: null, runs: {}, decks: new Map(), names: {}, plain: null, pend: null, pool: null };
 // The careers build from the cards they always had: the Famous Finals cards (std.js) stay out, so saved fights replay the same
 const careerPool = () => CR.pool || (CR.pool = window.ARENA_STD ? DATA.pool.filter((d) => !ARENA_STD.includes(d.name)) : DATA.pool);
-// The journey on show: the one last chosen, else Frodo's (the newer one; Cloud's is a tap away beside it)
-const crJ = () => CR.j || (CR.j = CAR.JOURNEYS[store.get('arena.career.j.v1', '')] ? store.get('arena.career.j.v1', '') : 'frodo');
+// The journey on show: the one last chosen, else Captain America's (the newest; the others are a tap away beside it)
+const crJ = () => CR.j || (CR.j = CAR.JOURNEYS[store.get('arena.career.j.v1', '')] ? store.get('arena.career.j.v1', '') : 'cap');
 function crPick(j) { if (!CAR.JOURNEYS[j]) return; CR.j = j; store.set('arena.career.j.v1', j); }
 // Cloud's run and game keep the keys they always had
 const crKey = (j, game) => `arena.career.${j === 'cloud' ? '' : `${j}.`}${game ? 'game.' : ''}v1`;
@@ -4734,7 +4734,8 @@ const careerGame = (j = crJ()) => store.get(crKey(j, true), null);
 function careerMe(j = crJ()) {
   const run = careerRun(j), J = CAR.journey(j);
   if (!CR.decks.has(`${j}.me`)) CR.decks.set(`${j}.me`, finishDeck(CAR.heroDeck(Arena, careerPool(), run), { key: crDeckKey(j, 'me'), by: 'career', face: run.cmd,
-    blurb: `${J.blurb}: ${plural(run.got.length, 'card')} earned so far. Every win brings a pack of new ones, which replace ${J.his} weakest cards.` }));
+    blurb: J.fixed ? `${J.blurb}. It never changes; the camps on the road are where ${J.hero} gets stronger.`
+      : `${J.blurb}: ${plural(run.got.length, 'card')} earned so far. Every win brings a pack of new ones, which replace ${J.his} weakest cards.` }));
   return CR.decks.get(`${j}.me`);
 }
 function careerFoe(k, j = crJ()) {
@@ -4756,7 +4757,7 @@ function careerStartFight(resume) {
     playStart(sv.seed, sv.answers, { decks: was, career: k, cj: j, ai: sv.ai, memo: sv.memo || null });
   } else playStart(newSeed(), [], { decks, career: k, cj: j, ai: st.ai });
 }
-// A career game has ended: the journey moves on after a win, and a pack of cards waits to be chosen
+// A career game has ended: the journey moves on after a win, and a pack of cards waits to be chosen (unless the deck is fixed)
 function careerResult(r) {
   const j = PL.cj || 'cloud', run = careerRun(j);
   if (!run || PL.career == null) return;
@@ -4765,18 +4766,18 @@ function careerResult(r) {
   const won = r.G.winner === 0;
   const next = CAR.afterFight(run, PL.career, won, { id, turns: r.G.turn });
   // Only the win that opens the next stage earns a pack
-  if (next.stage === run.stage + 1 && !next.done) next.reward = { k: PL.career, seed: newSeed() };
+  if (next.stage === run.stage + 1 && !next.done && CAR.rewards(run)) next.reward = { k: PL.career, seed: newSeed() };
   careerSave(next, j);
 }
 function careerDoneText(run) {
   const fights = run.fights.length, wins = run.fights.filter((f) => f.won).length;
-  return `${plural(fights, 'fight')}, ${plural(wins, 'win')}, ${plural(run.got.length, 'new card')} along the way.`;
+  return `${plural(fights, 'fight')}, ${plural(wins, 'win')}${CAR.journey(run).fixed ? '' : `, ${plural(run.got.length, 'new card')}`} along the way.`;
 }
 const crBg = (name) => `data-art="${esc(name)}" style="${artOf(name) ? `background-image:url(&quot;${esc(artOf(name))}&quot;)` : ''}"`;
 // Fight rules (rules.js): a villain's twist on a fight, or a blessing from a camp
 const RULE = (id) => (id && Arena.RULES && Arena.RULES[id]) || null;
 const lawHTML = (id) => { const r = RULE(id); return r ? `<div class="cr-law">${icon(r.blessing ? 'sparkle' : 'alert')}<b>${esc(r.name)}</b><span>${esc(r.text)}</span></div>` : ''; };
-// The two journeys side by side, the one on show pressed
+// The journeys side by side, the one on show pressed
 function careerPicker() {
   return `<div class="cr-pick" role="group" aria-label="Choose a journey">${CAR.IDS.map((id) => {
     const J = CAR.journey(id), run = careerRun(id);
@@ -4787,7 +4788,7 @@ function careerPicker() {
 }
 function renderCareer() {
   const j = crJ(), J = CAR.journey(j), N = J.stages.length;
-  ensureImages(CAR.IDS.map((id) => CAR.norm(CAR.journey(id).start)).concat([J.sword], J.stages.map((st) => CAR.norm(st.cmd))));
+  ensureImages(CAR.IDS.map((id) => CAR.norm(CAR.journey(id).start)).concat(J.sword ? [J.sword] : [], J.stages.map((st) => CAR.norm(st.cmd))));
   const run = careerRun(j);
   const bg = crBg;
   const heroName = run ? run.cmd : CAR.norm(J.start);
@@ -4820,7 +4821,7 @@ function renderCareer() {
     const me = careerMe(j);
     const got = run.got.slice(-8).reverse();
     const bl = CAR.blessingsOf(run).filter(RULE);
-    parts.push(`<section class="cr-deck"><span class="cr-deck-art" ${bg(run.cmd)}></span><span class="cr-deck-tx"><h3>${esc(me.name)}</h3><p>${esc(run.cmd)} · ${me.size} cards · ${plural(run.got.length, 'card')} earned</p></span>`
+    parts.push(`<section class="cr-deck"><span class="cr-deck-art" ${bg(run.cmd)}></span><span class="cr-deck-tx"><h3>${esc(me.name)}</h3><p>${esc(run.cmd)} · ${me.size} cards · ${J.fixed ? 'as Wizards printed it' : `${plural(run.got.length, 'card')} earned`}</p></span>`
       + `<button type="button" class="pill" data-cr="deck">See the deck</button>`
       + `${bl.length ? `<div class="cr-new cr-bl"><span class="lbl">Blessings</span>${bl.map((id) => `<button type="button" class="chip bless" data-rule="${esc(id)}"><img src="../img/bless-${esc(id)}.webp" alt="" width="24" height="24">${esc(RULE(id).name)}</button>`).join('')}</div>` : ''}`
       + `${got.length ? `<div class="cr-new"><span class="lbl">Latest cards</span>${got.map((n) => `<button type="button" class="chip got" data-keycard="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}</section>`);
@@ -4848,9 +4849,11 @@ function openCareer(push = true, j) {
   if (j) crPick(j);
   setView('career', push);
   renderCareer();
-  const run = careerRun();
-  if (run && run.reward && CR.autoReward) { CR.autoReward = false; openReward(); }
-  else if (run && CAR.campDue(run) && CR.autoReward) { CR.autoReward = false; openCamp(); }
+  const run = careerRun(), auto = CR.autoReward;
+  // After a win: the reward (or, on a fixed journey with none, the camp if one is due) opens by itself, once
+  CR.autoReward = false;
+  if (run && run.reward && auto) openReward();
+  else if (run && CAR.campDue(run) && auto) openCamp();
 }
 // A camp on the road: two blessings, one to keep for the rest of the journey
 function openCamp() {
@@ -5028,8 +5031,13 @@ function wire() {
     const b = e.target.closest('[data-cr]');
     if (!b || b.disabled) return;
     const j = crJ(), J = CAR.journey(j), run = careerRun(j), act = b.dataset.cr;
-    const over = `Start ${J.hero}’s journey over? Your progress and ${J.his} cards will be lost.`;
-    if (act === 'new') { if (run && !run.done && !confirm(over)) return; careerSave(CAR.newRun(Arena, careerPool(), worldNames(j), newSeed(), j, plainNames()), j); store.set(crKey(j, true), null); renderCareer(); }
+    const over = `Start ${J.hero}’s journey over? Your progress and ${J.fixed ? 'blessings' : `${J.his} cards`} will be lost.`;
+    if (act === 'new') {
+      if (run && !run.done && !confirm(over)) return;
+      // A fixed journey plays Wizards' own deck, from official.json
+      if (J.fixed && !OFF.byId.has(J.fixed)) { toast('The official decks didn’t load; reload the page to try again'); return; }
+      careerSave(CAR.newRun(Arena, careerPool(), worldNames(j), newSeed(), j, plainNames(), OFF.byId.get(J.fixed)), j); store.set(crKey(j, true), null); renderCareer();
+    }
     else if (act === 'reset') { if (confirm(over)) { careerSave(null, j); store.set(crKey(j, true), null); renderCareer(); } }
     else if (act === 'fight') careerStartFight(false);
     else if (act === 'resume') careerStartFight(true);

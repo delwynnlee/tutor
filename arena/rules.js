@@ -1,4 +1,4 @@
-/* Fight rules: the twist each villain on Frodo's and Cloud's roads brings to the fight, and the blessings the hero can
+/* Fight rules: the twist each villain on Frodo's, Cloud's and Captain America's roads brings to the fight, and the blessings the hero can
    take at the camps between fights. Each rule is an emblem its player starts the game with (the engine's registerRules and deck.rules):
    it's announced as the game begins and then works like any triggered or static ability. The text is what the page
    shows, so it says exactly what the code does. Villain rules belong to the villain ("you" is the hero); blessings
@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function (A) {
 'use strict';
 const L = A.lib;
-const { isCreature, pow, tou, emit, dirty, makeTokens, tempt, amass, damageCreature, drawCards, scryChoice, noteLoss, gainLife, addCounters, hasSub } = L;
+const { isCreature, pow, tou, emit, dirty, makeTokens, tempt, amass, damageCreature, drawCards, scryChoice, noteLoss, gainLife, addCounters, hasSub, gainControl } = L;
 const { T } = L.mshKit;
 const R = {};
 
@@ -276,6 +276,145 @@ R.materia = {
   name: 'Mastered materia', short: 'Materia', blessing: true,
   text: 'Your creatures get +1/+0.',
   statics: [{ who: 'all', f: { side: 'you' }, p: 1 }],
+};
+
+/* ============================================================ Captain America's road: one rule per villain */
+
+// 1. The Lemurian Star: Batroc leads with his feet
+const KICK = 2;
+R.savate = {
+  name: 'Savate', short: 'Savate', kick: KICK,
+  text: `Whenever Batroc attacks, his strongest attacker gets +${KICK}/+0 until end of turn.`,
+  trig: [T('attacks', { you: true, label: 'Savate', run: (G, X) => {
+    const c = X.P.bf.filter((x) => isCreature(x) && x.attacking).sort((a, b) => pow(b) - pow(a) || tou(b) - tou(a))[0];
+    if (!c) return;
+    c.tp += R.savate.kick;
+    dirty(G);
+    emit(G, 'pump', `${c.def.name} leads with a savate kick: it gets +${R.savate.kick}/+0 until end of turn.`, { who: X.P.i, cards: [c.id] });
+  } })],
+};
+// 2. Lagos: Crossbones' crew are rigged to go out with a bang
+R.rigged = {
+  name: 'Rigged to blow', short: 'Rigged',
+  text: 'Whenever a creature Crossbones controls dies, you lose 1 life.',
+  trig: [T('die', { you: true, label: 'Rigged to blow', run: (G, X) => { loseLife(G, foeOf(G, X.src), 1); } })],
+};
+// 3. The Triskelion: cut off one head and two more take its place
+const AGENT = { id: 'rule-hydra-agent-1-1', name: 'HYDRA Agent', p: 1, t: 1, colors: ['B'], sub: ['Human', 'Soldier'], kw: [] };
+R.heads = {
+  name: 'Hail HYDRA', short: 'Hail HYDRA',
+  text: 'Whenever a creature other than a token that Madame Hydra controls dies, she creates a 1/1 black Human Soldier token named HYDRA Agent.',
+  trig: [T('die', { you: true, label: 'Hail HYDRA', cond: (G, src, ev) => !ev.token, run: (G, X) => {
+    const t = makeTokens(G, X.P, AGENT, 1); emit(G, 'token', 'Another head grows back: a HYDRA Agent.', { who: X.P.i, cards: t.map((c) => c.id) });
+  } })],
+};
+// 4. Siberia: Zemo turns the heroes against each other
+const SPLIT = 2;
+R.civilwar = {
+  name: 'Civil war', short: 'Civil war', more: SPLIT,
+  text: `Zemo has set the Avengers against each other: your commander costs ${SPLIT} more to cast.`,
+  tax: (G, em, P, card) => (P.i !== em.owner && P.command.includes(card) ? R.civilwar.more : 0),
+};
+// 5. Harlem: gamma rage
+R.gamma = {
+  name: 'Gamma rage', short: 'Gamma',
+  text: 'Abomination’s creatures get +1/+0 and have trample.',
+  statics: [{ who: 'all', f: { side: 'you' }, p: 1, kw: ['trample'] }],
+};
+// 6. Stuttgart: the scepter turns heroes against their friends
+const SCEPTER = 4;
+R.scepter = {
+  name: 'The scepter', short: 'Scepter', every: SCEPTER,
+  text: `At the start of every ${['', '', 'second', 'third', 'fourth'][SCEPTER]} turn of Loki’s, he touches your strongest creature other than your commander with his scepter and gains control of it for the rest of the fight.`,
+  trig: [atMyUpkeep((G, X) => {
+    if (turnOf(G, X.P) % R.scepter.every) return;
+    const c = X.O.bf.filter((x) => isCreature(x) && !x.cmdr).sort((a, b) => pow(b) - pow(a) || tou(b) - tou(a) || b.def.value - a.def.value)[0];
+    if (!c) return;
+    emit(G, 'info', `Loki touches ${c.def.name} with his scepter. It fights for him now.`, { who: X.P.i, cards: [c.id] });
+    gainControl(G, X.P, c, 'perm');
+    dirty(G);
+  }, 'The scepter')],
+};
+// 7. Sokovia: Ultron builds more of himself every turn
+const SENTRY = { id: 'rule-ultron-sentry-1-1', name: 'Ultron Sentry', p: 1, t: 1, colors: [], sub: ['Robot'], kw: [], artifact: true };
+R.sentries = {
+  name: 'Ultron Sentries', short: 'Sentries',
+  text: 'At the start of each of Ultron’s turns, he creates a 1/1 colorless Robot artifact creature token named Ultron Sentry.',
+  trig: [atMyUpkeep((G, X) => { const t = makeTokens(G, X.P, SENTRY, 1); emit(G, 'token', 'Another Ultron Sentry comes off the line.', { who: X.P.i, cards: t.map((c) => c.id) }); }, 'Ultron Sentries')],
+};
+// 8. The Timestream: Kang has seen how this fight goes
+const FORESEE = 2;
+R.foresight = {
+  name: 'The Conqueror’s foresight', short: 'Foresight', every: FORESEE,
+  text: 'At the start of every second turn of Kang’s, he draws a card.',
+  trig: [atMyUpkeep((G, X) => {
+    if (turnOf(G, X.P) % R.foresight.every) return;
+    drawCards(G, X.P, 1); emit(G, 'draw', `${X.P.name} draws a card (the Conqueror’s foresight).`, { who: X.P.i });
+  }, 'The Conqueror’s foresight')],
+};
+// 9. Latveria: Doom is never without a Doombot to stand in for him
+const DOOMBOT = { id: 'rule-doombot-3-3', name: 'Doombot', p: 3, t: 3, colors: [], sub: ['Robot', 'Villain'], kw: [], artifact: true };
+R.doombots = {
+  name: 'Doombots', short: 'Doombots',
+  text: 'At the start of each of Doom’s turns, if he controls no Doombot, he creates a 3/3 colorless Robot Villain artifact creature token named Doombot.',
+  trig: [atMyUpkeep((G, X) => {
+    if (X.P.bf.some((c) => c.def.name === 'Doombot')) return;
+    const t = makeTokens(G, X.P, DOOMBOT, 1); emit(G, 'token', 'A Doombot steps out to stand in for its master.', { who: X.P.i, cards: t.map((c) => c.id) });
+  }, 'Doombots')],
+};
+// 10. Wakanda: the Infinity Stones. Thanos takes one every second turn of his, and with all six he snaps his fingers
+const STONES = ['Space', 'Mind', 'Reality', 'Power', 'Time', 'Soul'], STONE_EVERY = 2, STONES_HELD = 2;
+const count = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n);
+R.stones = {
+  name: 'The Infinity Stones', short: 'Stones', every: STONE_EVERY, has: STONES_HELD, need: STONES.length,
+  text: `Thanos starts the fight with ${count(STONES_HELD)} Infinity Stone${STONES_HELD === 1 ? '' : 's'} and takes another at the start of every second turn of his. When he has all ${count(STONES.length)}, he snaps his fingers and you lose the fight. Beat him before then.`,
+  start: (G, P, em) => { em.mem.stones = R.stones.has; if (R.stones.has) emit(G, 'info', `Thanos already holds the ${STONES.slice(0, R.stones.has).join(' and ')} Stone${R.stones.has === 1 ? '' : 's'}.`, { who: P.i }); },
+  trig: [atMyUpkeep((G, X) => {
+    if (turnOf(G, X.P) % R.stones.every) return;
+    const n = X.src.mem.stones = (X.src.mem.stones || 0) + 1;
+    emit(G, 'info', `Thanos takes the ${STONES[Math.min(n, STONES.length) - 1]} Stone (${n} of ${R.stones.need}).`, { who: X.P.i });
+    if (n < R.stones.need) return;
+    emit(G, 'info', 'Thanos has every stone. He snaps his fingers.', { who: X.P.i });
+    X.O.loseNow = true;
+    X.O.loseWhy = 'Thanos gathers all six Infinity Stones and snaps his fingers';
+  }, 'The Infinity Stones')],
+};
+
+/* ============================================================ Blessings from Captain America's camps */
+
+// Avengers Tower
+R.shield = {
+  name: 'The vibranium shield', short: 'Shield', blessing: true,
+  text: 'Your commander has indestructible.',
+  statics: [{ who: 'all', f: { side: 'you', fn: (G, c) => !!c.cmdr }, kw: ['indestructible'] }],
+};
+R.jarvis = {
+  name: 'J.A.R.V.I.S.', short: 'J.A.R.V.I.S.', blessing: true,
+  text: 'At the start of each of your turns, scry 1.',
+  trig: [atMyUpkeep((G, X) => { scryChoice(G, X.P, 1); }, 'J.A.R.V.I.S.')],
+};
+// The Helicarrier
+R.medbay = {
+  name: 'The medical bay', short: 'Med bay', blessing: true,
+  text: 'You start every fight with 5 more life.',
+  start: (G, P) => { P.life += 5; P.life0 = (P.life0 || 0) + 5; emit(G, 'life', `${P.name} starts with 5 more life (the medical bay).`, { who: P.i, target: `p${P.i}`, amount: 5 }); },
+};
+const SHIELD_AGENT = { id: 'rule-shield-agent-1-1', name: 'S.H.I.E.L.D. Agent', p: 1, t: 1, colors: ['W'], sub: ['Human', 'Soldier', 'Hero'], kw: [] };
+R.agents = {
+  name: 'S.H.I.E.L.D. agents', short: 'Agents', blessing: true,
+  text: 'You start every fight with two 1/1 white Human Soldier Hero creature tokens named S.H.I.E.L.D. Agent.',
+  start: (G, P) => { const t = makeTokens(G, P, SHIELD_AGENT, 2); emit(G, 'token', `Two S.H.I.E.L.D. Agents join ${P.name}.`, { who: P.i, cards: t.map((c) => c.id) }); },
+};
+// Wakanda
+R.herb = {
+  name: 'The heart-shaped herb', short: 'Herb', blessing: true,
+  text: 'Your commander gets +2/+2.',
+  statics: [{ who: 'all', f: { side: 'you', fn: (G, c) => !!c.cmdr }, p: 2, t: 2 }],
+};
+R.weave = {
+  name: 'Vibranium weave', short: 'Weave', blessing: true,
+  text: 'Your creatures get +0/+2.',
+  statics: [{ who: 'all', f: { side: 'you' }, t: 2 }],
 };
 
 return R;
