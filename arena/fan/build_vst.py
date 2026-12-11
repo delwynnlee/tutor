@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Build the Arena's copy of the Leá Monde FAN SET from a checkout of github.com/delwynnlee/vagrant-story-mtg.
+
+Leá Monde is fan-made: unofficial cards inspired by Vagrant Story, not Magic: The Gathering cards. This script copies the
+card text and the six playtest decks from the fan repository's one authoritative source (data/cards.json, data/decks.json)
+and its built card fronts (cards/*.jpg), so the Arena never edits fan card text by hand.
+
+    python3 arena/fan/build_vst.py ../vagrant-story-mtg
+
+Writes arena/fan/vst.json and arena/fan/vst/<ID>.webp (card) and <ID>-art.webp (illustration crop). Needs Pillow.
+Card text is put in Oracle style for the engine's reader (straight quotes, "Equip {2}" without a period); nothing else changes.
+"""
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+from PIL import Image
+
+HERE = pathlib.Path(__file__).resolve().parent
+OUT_JSON = HERE / 'vst.json'
+OUT_IMG = HERE / 'vst'
+CARD_W = 488            # Scryfall's "normal" width
+ART_W = 360
+ART_BOX = (58, 118, 692, 580)  # the illustration window on a 750×1050 v0.3 front
+
+# How the Arena's AI should pilot each playtest deck (data/decks.json has no AI persona)
+ARCHETYPE = {'GW': 'midrange', 'RG': 'aggro', 'WU': 'midrange', 'BR': 'aggro', 'BR-C': 'aggro', 'UB': 'control'}
+COLORS = {'GW': ['G', 'W'], 'RG': ['R', 'G'], 'WU': ['W', 'U'], 'BR': ['B', 'R'], 'BR-C': ['B', 'R'], 'UB': ['U', 'B']}
+FACE = {'GW': 'MW01', 'RG': 'RG01', 'WU': 'RWU01', 'BR': 'RBR01', 'BR-C': 'RBR01', 'UB': 'RUB01'}  # a rare in each list
+BASICS = {'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'}
+
+DISCLAIMER = ('Fan-made, unofficial cards. Leá Monde is a fan set inspired by Vagrant Story; it is not Magic: The Gathering '
+              'content and is not affiliated with, endorsed or approved by Wizards of the Coast or Square Enix. Magic: The Gathering '
+              'is a trademark of Wizards of the Coast. Vagrant Story is a trademark of Square Enix. For playtesting and AI evaluation only.')
+
+
+def oracle(s):
+    return s.replace('’', "'").replace('‘', "'").replace('“', '"').replace('”', '"')
+
+
+def raw_card(c):
+    lines = [re.sub(r'^((?:Equip|Cycling) \{[^.]+\})\.$', r'\1', oracle(x)) for x in c['rules']]
+    p, t = (c['pt'].split('/') + [''])[:2] if c.get('pt') else ('', '')
+    meta = {'id': c['id'], 'r': c['rarity'], 'n': c['number'], 'flavor': oracle(c.get('flavor') or '')}
+    return [oracle(c['name']), c['cost'], c['type_line'], '\n'.join(lines), p, t, meta]
+
+
+def expand(decks, key):
+    d = decks['decks'][key]
+    if 'based_on' in d:
+        cards = dict(expand(decks, d['based_on']))
+        for old, new in d['replace'].items():
+            cards[old] -= 1
+            if not cards[old]:
+                del cards[old]
+            cards[new] = cards.get(new, 0) + 1
+        return cards
+    return dict(d['cards'])
+
+
+def main(src):
+    src = pathlib.Path(src).resolve()
+    data = json.loads((src / 'data/cards.json').read_text())
+    decks = json.loads((src / 'data/decks.json').read_text())
+    try:
+        commit = subprocess.run(['git', '-C', str(src), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        commit = ''
+    by_id = {c['id']: c for c in data['cards']}
+    cards = [raw_card(c) for c in data['cards']]
+    name_of = {c['id']: oracle(c['name']) for c in data['cards']}
+
+    out_decks = []
+    for key, d in decks['decks'].items():
+        lst = expand(decks, key)
+        rows = sorted(((n, cid if cid in BASICS else name_of[cid]) for cid, n in lst.items()), key=lambda x: (x[1] in BASICS, x[1]))
+        assert sum(n for n, _ in rows) >= 40, key
+        out_decks.append({
+            'id': key.lower(), 'name': d['name'], 'colors': COLORS[key], 'archetype': ARCHETYPE[key], 'face': name_of[FACE[key]],
+            'blurb': d['plan'], 'source': key, 'cards': [[n, nm] for n, nm in rows],
+        })
+
+    OUT_IMG.mkdir(exist_ok=True)
+    fronts = {p.name.split('-')[1]: p for p in (src / 'cards').glob('*.jpg')}
+    for c in data['cards']:
+        im = Image.open(fronts[c['id']]).convert('RGB')
+        assert im.size == (750, 1050), (c['id'], im.size)
+        im.resize((CARD_W, round(CARD_W * 1050 / 750)), Image.LANCZOS).save(OUT_IMG / f"{c['id']}.webp", 'WEBP', quality=72, method=6)
+        im.crop(ART_BOX).resize((ART_W, round(ART_W * (ART_BOX[3] - ART_BOX[1]) / (ART_BOX[2] - ART_BOX[0]))), Image.LANCZOS).save(OUT_IMG / f"{c['id']}-art.webp", 'WEBP', quality=68, method=6)
+
+    doc = {
+        'fan': True,
+        'code': 'VST', 'name': 'Leá Monde (fan set)', 'short': 'Leá Monde · fan', 'year': 2026, 'total': len(cards),
+        'build': data.get('build', ''), 'source': 'https://github.com/delwynnlee/vagrant-story-mtg', 'commit': commit,
+        'disclaimer': DISCLAIMER,
+        'note': 'Generated by arena/fan/build_vst.py from the fan repository. Do not edit by hand.',
+        'cards': cards,
+        'decks': out_decks,
+    }
+    OUT_JSON.write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n')
+    print(f'{OUT_JSON.relative_to(HERE.parent.parent)}: {len(cards)} cards, {len(out_decks)} decks, build {doc["build"]} @ {commit or "?"}')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

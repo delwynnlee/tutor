@@ -5711,6 +5711,13 @@ function humanAttackers(G, A) {
 }
 // Declare Dominance: every creature able to block a lured attacker blocks it, leaving any other block it chose
 function forcedBlocks(G, D, attackers, map) {
+  // "Target creature blocks it this combat if able" (a.tf.forceBlock: that creature's id)
+  for (const a of attackers) {
+    const b = a.tf && a.tf.forceBlock ? D.bf.find((x) => x.id === a.tf.forceBlock) : null;
+    if (!b || !canBlock(G, b, a) || (map.get(a.id) || []).includes(b)) continue;
+    for (const [aid, bs] of [...map]) { if (!bs.includes(b)) continue; const rest = bs.filter((x) => x !== b); if (rest.length) map.set(aid, rest); else map.delete(aid); }
+    map.set(a.id, (map.get(a.id) || []).concat(b));
+  }
   for (const a of attackers) {
     if (!((a.tf && a.tf.lureAll) || a.def.lureAll || (a.sfl && a.sfl.lureAll))) continue;
     const able = D.bf.filter((b) => canBlock(G, b, a));
